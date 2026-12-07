@@ -164,6 +164,8 @@ logic. The load-bearing ones:
   measurement incident from the table. The scheduled job opens an incident
   after four hours without communication, and both paths share the same
   ticket state. See AGENTS.md for the complete rules.
+- **Liverpool camera tickets**: reconcile by stable SIGNAM point using the current Odoo stage and closure timestamp.
+  See **Punto SIGNAM estable + tickets Odoo** in `AGENTS.md` for the recovery window, triggers and retry rules.
 - **Quividi ingestion**: 14 series (the five operational + `viewers_apc` finest, `compass`,
   `extrapolated_ots`/`_watchers`, `footfall` 1h/finest, `retail_analytics_footfall` 1h/finest/`_aggregated`;
   business decision 2026-10-19 after Quividi asked to cut exports — the rest are no longer requested, stored
