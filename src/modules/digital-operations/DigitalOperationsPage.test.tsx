@@ -200,6 +200,7 @@ describe('DigitalOperationsPage', () => {
         placementMode: null,
       },
     ]);
+    vi.mocked(listDigitalTracking).mockResolvedValue([tracking('mupi')]);
     render(<DigitalOperationsPage />);
     const row = (
       await screen.findByText('Pendiente de creatividad · Línea 50')
