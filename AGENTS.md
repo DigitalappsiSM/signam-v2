@@ -397,10 +397,20 @@ tres de ellos describían mal el separador de artículos.
   de catálogo asigna de forma persistente `P1`, `P2`, `P3`... por
   tienda+soporte ordenando por Location ID. Respeta códigos ya existentes y
   no migra automáticamente grupos con Location ID o códigos de punto duplicados.
-  La automatización Odoo deduplica por `measurementPointId`: antes de crear también busca el asunto determinístico en Odoo para adoptar un ticket ya existente tras un timeout/reintento. `no_ots` crea
-  ticket automáticamente; `no_measurement` y `partial_measurement` requieren
-  decisión manual de admin/operator desde Salud de cámaras. Al recuperarse,
-  SIGNAM comenta el ticket y nunca lo cierra. El estado vive en
+  En Liverpool, SIGNAM consulta la etapa real en Odoo para los tickets del
+  mismo punto y conserva cualquier folio abierto en su etapa actual. Si todos
+  están cerrados, reabre el último resuelto en **En progreso** cuando han
+  transcurrido menos de **120 horas naturales** desde su cierre en Odoo y
+  registra el motivo. Desde las 120 horas crea un folio nuevo con referencia al
+  anterior. Sin un cierre previo elegible crea el primer folio. Los cancelados
+  no se reabren. La reserva transaccional por punto y la búsqueda en Odoo
+  permiten recuperar la operación en un reintento. Si no se puede verificar
+  Odoo, la gestión queda pendiente y se muestra el error.
+  `no_ots` gestiona el ticket automáticamente. `no_measurement` y
+  `partial_measurement` requieren una acción de admin/operator desde Salud de
+  cámaras para reabrir o crear. Un folio recuperado deja disponible esa acción
+  cuando la falla está vigente. SIGNAM registra la recuperación y el equipo
+  técnico conserva el control del cierre. El estado vive en
   `quividiCameraTicketState/{measurementPointId}`.
 - **Motor de salud Quividi (Fase 2.2)**: la salud vigente se decide **solo con el
   último día completo**. El histórico se usa únicamente para calcular desde

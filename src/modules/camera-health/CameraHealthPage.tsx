@@ -581,7 +581,8 @@ function LiverpoolCameraHealth() {
                           <small>{camera.ticketError}</small>
                         )}
                         {camera.canCreateTicket &&
-                          camera.ticketStatus === 'pending_decision' && (
+                          (camera.ticketStatus === 'pending_decision' ||
+                            camera.ticketStatus === 'error') && (
                             <button
                               className="btn btn-primary"
                               disabled={
@@ -594,7 +595,9 @@ function LiverpoolCameraHealth() {
                             >
                               {creatingTicketFor === camera.locationId
                                 ? 'Enviando…'
-                                : 'Crear ticket'}
+                                : camera.ticketStatus === 'error'
+                                  ? 'Reintentar gestión'
+                                  : 'Gestionar ticket'}
                             </button>
                           )}
                       </td>

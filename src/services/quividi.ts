@@ -204,6 +204,7 @@ export async function createQuividiCameraHealthTicket(
   const callable = httpsCallable<{ locationId: number }, { ticketId: number }>(
     functions(),
     'quividi-createCameraHealthTicket',
+    { timeout: 210_000 },
   );
   const result = await callable({ locationId });
   return result.data;

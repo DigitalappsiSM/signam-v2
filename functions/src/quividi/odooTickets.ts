@@ -1,13 +1,19 @@
+import { randomUUID } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
+import {
+  isCancelledStage,
+  isClosedStage,
+  labeled,
+  normalized,
+  plainHtml,
+  relation,
+} from '../odoo/analysis';
 import type { ScreenDoc } from './effectiveScope';
 
 export const CAMERA_TICKET_STATE_COLLECTION = 'quividiCameraTicketState';
 
 export type TicketOperationalHealth =
-  | 'normal'
-  | 'no_measurement'
-  | 'partial_measurement'
-  | 'no_ots';
+  'normal' | 'no_measurement' | 'partial_measurement' | 'no_ots';
 
 export interface TicketHealthEvaluation {
   locationId: number;
@@ -17,10 +23,7 @@ export interface TicketHealthEvaluation {
 }
 
 export type CameraTicketStatus =
-  | 'creating'
-  | 'created'
-  | 'recovery_notified'
-  | 'error';
+  'creating' | 'created' | 'recovery_notified' | 'closed' | 'error';
 
 export interface CameraPointBinding {
   measurementPointId: string;
@@ -48,6 +51,13 @@ export interface CameraTicketStateDoc {
   createdAt: number;
   updatedAt: number;
   recoveryNotifiedAt: number | null;
+  lastEvaluatedDate?: string;
+  claim?: { token: string; expiresAt: number } | null;
+  pendingReopenNote?: {
+    ticketId: number;
+    startedDate: string;
+    body: string;
+  } | null;
 }
 
 const ODOO_BASE = 'https://in-storemedia.odoo.com';
@@ -55,6 +65,8 @@ const LIVERPOOL_PARENT_PARTNER_ID = 80;
 const HELPDESK_TEAM_ID = 6;
 const HELPDESK_USER_ID = 8;
 const CAMERA_TAG_NAME = '[camaras]';
+const REOPEN_WINDOW_MS = 5 * 24 * 60 * 60 * 1000;
+const TICKET_CLAIM_MS = 4 * 60 * 1000;
 
 /**
  * Ticket Odoo de una incidencia ya recuperada. El estado guarda un solo ticket
@@ -272,42 +284,143 @@ function statusLabel(status: TicketOperationalHealth): string {
   }
 }
 
-async function findExistingTicketBySubject(
+interface OdooCameraTicket {
+  id: number;
+  name: string;
+  description?: string;
+  stage_id: [number, string] | false;
+  close_date: string | false;
+}
+
+async function readPointTickets(
   key: string,
-  subject: string,
-): Promise<number | null> {
-  const tickets = await odooCall<Array<{ id: number; name?: string }>>(
+  binding: CameraPointBinding,
+): Promise<OdooCameraTicket[]> {
+  const prefix = '[CAMARAS][' + binding.measurementPointId + ']';
+  const tickets = await odooCall<OdooCameraTicket[]>(
     key,
     'helpdesk.ticket',
     'search_read',
     {
-      domain: [['name', '=', subject]],
-      fields: ['id', 'name'],
-      limit: 2,
+      domain: [
+        ['team_id', '=', HELPDESK_TEAM_ID],
+        '|',
+        ['name', '=like', prefix + '%'],
+        ['description', 'ilike', binding.measurementPointId],
+      ],
+      fields: ['id', 'name', 'description', 'stage_id', 'close_date'],
+      order: 'id desc',
     },
   );
-  if (tickets.length > 1) {
+
+  return tickets.filter(
+    (ticket) =>
+      ticket.name.startsWith(prefix) ||
+      labeled(plainHtml(ticket.description), 'Punto SIGNAM') ===
+        binding.measurementPointId,
+  );
+}
+
+function odooClosedAt(value: OdooCameraTicket['close_date']): number {
+  if (!value || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)) {
+    return NaN;
+  }
+  const iso = value.replace(' ', 'T') + 'Z';
+  const timestamp = Date.parse(iso);
+  return Number.isFinite(timestamp) &&
+    new Date(timestamp).toISOString() === iso.replace('Z', '.000Z')
+    ? timestamp
+    : NaN;
+}
+
+function decideCameraTicket(
+  tickets: readonly OdooCameraTicket[],
+  stages: readonly OdooHelpdeskStage[],
+  now: number,
+  preferredTicketId?: number | null,
+): { action: 'reuse' | 'reopen' | 'create'; ticket: OdooCameraTicket | null } {
+  const stagesById = new Map(stages.map((stage) => [stage.id, stage]));
+  const open: OdooCameraTicket[] = [];
+  const closed: Array<{ ticket: OdooCameraTicket; at: number }> = [];
+  for (const ticket of tickets) {
+    const name = relation(ticket.stage_id);
+    if (isCancelledStage(name)) continue;
+    const stage = ticket.stage_id && stagesById.get(ticket.stage_id[0]);
+    if (isClosedStage(name) || (stage && stage.fold)) {
+      closed.push({ ticket, at: odooClosedAt(ticket.close_date) });
+    } else if (stage) {
+      open.push(ticket);
+    } else {
+      throw new Error('Odoo no devolvió la etapa de un ticket del punto.');
+    }
+  }
+  if (open.length) {
+    return {
+      action: 'reuse',
+      ticket:
+        open.find((ticket) => ticket.id === preferredTicketId) ?? open[0]!,
+    };
+  }
+
+  if (closed.some(({ at }) => !Number.isFinite(at) || at > now)) {
     throw new Error(
-      'Odoo tiene más de un ticket con la misma identidad SIGNAM. Requiere revisión manual.',
+      'Odoo no devolvió una fecha de cierre válida para el punto.',
     );
   }
-  return tickets.length === 1 && Number.isInteger(tickets[0]?.id)
-    ? tickets[0]!.id
-    : null;
+  closed.sort((a, b) => b.at - a.at || b.ticket.id - a.ticket.id);
+  const last = closed[0];
+  if (last && now - last.at < REOPEN_WINDOW_MS) {
+    return { action: 'reopen', ticket: last.ticket };
+  }
+  return { action: 'create', ticket: last?.ticket ?? null };
 }
+
+interface OdooHelpdeskStage {
+  id: number;
+  name: string;
+  team_ids: number[];
+  fold: boolean;
+}
+
+async function readLiverpoolStages(key: string): Promise<OdooHelpdeskStage[]> {
+  return odooCall<OdooHelpdeskStage[]>(key, 'helpdesk.stage', 'search_read', {
+    domain: [
+      '|',
+      ['team_ids', 'in', [HELPDESK_TEAM_ID]],
+      ['team_ids', '=', false],
+    ],
+    fields: ['id', 'name', 'team_ids', 'fold'],
+  });
+}
+
+function inProgressStageId(stages: readonly OdooHelpdeskStage[]): number {
+  const candidates = stages.filter(
+    (stage) =>
+      !stage.fold &&
+      /^(en progreso|en curso|in progress)$/.test(normalized(stage.name)),
+  );
+  const specific = candidates.filter((stage) =>
+    stage.team_ids.includes(HELPDESK_TEAM_ID),
+  );
+  const matching = specific.length ? specific : candidates;
+  if (matching.length !== 1 || !Number.isInteger(matching[0]?.id)) {
+    throw new Error(
+      'No se pudo resolver una etapa En progreso para Liverpool en Odoo.',
+    );
+  }
+  return matching[0]!.id;
+}
+
+class UnconfirmedTicketCreation extends Error {}
 
 async function createOdooTicket(
   key: string,
   binding: CameraPointBinding,
   evaluation: TicketHealthEvaluation,
-): Promise<{ ticketId: number; subject: string }> {
+  subject: string,
+  previousTicketId: number | undefined,
+): Promise<number> {
   const startedDate = evaluation.incidentStartDate ?? evaluation.latestDate;
-  const subject = ticketSubject(binding, startedDate);
-  const existingTicketId = await findExistingTicketBySubject(key, subject);
-  if (existingTicketId) {
-    return { ticketId: existingTicketId, subject };
-  }
-
   const partnerId = await resolveStorePartnerId(key, binding.storeNumber);
   const tagId = await cameraTagId(key);
   const description = [
@@ -319,6 +432,9 @@ async function createOdooTicket(
     'Estado: ' + statusLabel(evaluation.currentStatus),
     'Desde: ' + startedDate,
     'Último día evaluado: ' + evaluation.latestDate,
+    ...(previousTicketId
+      ? ['Ticket anterior del punto: #' + previousTicketId]
+      : []),
     '',
     'El cierre del ticket debe realizarlo el equipo técnico. SIGNAM solo notificará la recuperación.',
   ].join('\n');
@@ -327,120 +443,293 @@ async function createOdooTicket(
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 
-  const created = await odooCall<number[]>(key, 'helpdesk.ticket', 'create', {
-    vals_list: [
-      {
-        name: subject,
-        description: '<pre>' + escaped + '</pre>',
-        team_id: HELPDESK_TEAM_ID,
-        user_id: HELPDESK_USER_ID,
-        priority: '3',
-        partner_id: partnerId,
-        tag_ids: [[6, 0, [tagId]]],
-      },
-    ],
-  });
+  let created: number[];
+  try {
+    created = await odooCall<number[]>(key, 'helpdesk.ticket', 'create', {
+      vals_list: [
+        {
+          name: subject,
+          description: '<pre>' + escaped + '</pre>',
+          team_id: HELPDESK_TEAM_ID,
+          user_id: HELPDESK_USER_ID,
+          priority: '3',
+          partner_id: partnerId,
+          tag_ids: [[6, 0, [tagId]]],
+        },
+      ],
+    });
+  } catch (reason) {
+    if (
+      reason instanceof OdooApiError &&
+      reason.reason !== 'odoo-unavailable'
+    ) {
+      throw reason;
+    }
+    throw new UnconfirmedTicketCreation(
+      'Odoo no confirmó el alta. SIGNAM verificará el folio antes de reintentar.',
+    );
+  }
   const ticketId =
     Array.isArray(created) && created.length === 1 ? created[0] : null;
   if (!Number.isInteger(ticketId) || (ticketId ?? 0) <= 0) {
-    throw new Error(
-      'Odoo no devolvió un folio verificable. Revisa Odoo antes de reintentar.',
+    throw new UnconfirmedTicketCreation(
+      'Odoo no devolvió un folio verificable. SIGNAM verificará el folio antes de reintentar.',
     );
   }
-  return { ticketId: ticketId!, subject };
+  return ticketId!;
 }
 
-async function postRecoveryComment(
+async function postTicketNote(
   key: string,
   ticketId: number,
-  binding: CameraPointBinding,
-  latestDate: string,
+  body: string,
 ): Promise<void> {
   await odooCall(key, 'helpdesk.ticket', 'message_post', {
     ids: [ticketId],
-    body:
-      'SIGNAM detectó recuperación del punto ' +
-      binding.measurementPointId +
-      ' (Location ID vigente ' +
-      binding.locationId +
-      ') el ' +
-      latestDate +
-      '. El ticket permanece abierto para validación y cierre del equipo técnico.',
+    body,
     message_type: 'comment',
     subtype_xmlid: 'mail.mt_note',
   });
 }
 
-async function createTicketForEvaluation(
+type TicketSyncMode = 'automatic' | 'manual' | 'check' | 'recovery';
+
+async function syncPointTicket(
   db: Firestore,
   key: string,
   binding: CameraPointBinding,
   evaluation: TicketHealthEvaluation,
-  mode: 'automatic' | 'manual',
+  mode: TicketSyncMode,
   now: number,
-): Promise<CameraTicketStateDoc> {
+  getStages: () => Promise<OdooHelpdeskStage[]>,
+): Promise<{
+  ticketId?: number;
+  created?: true;
+  recovered?: true;
+} | null> {
   const ref = db
     .collection(CAMERA_TICKET_STATE_COLLECTION)
     .doc(binding.measurementPointId);
-  const existing = await ref.get();
-  const previous = existing.data() as Partial<CameraTicketStateDoc> | undefined;
+  const token = randomUUID();
+  const acquired = await db.runTransaction(async (transaction) => {
+    const previous = (await transaction.get(ref)).data() as
+      CameraTicketStateDoc | undefined;
+    if (
+      previous?.lastEvaluatedDate &&
+      previous.lastEvaluatedDate > evaluation.latestDate
+    ) {
+      if (mode === 'manual')
+        throw new Error(
+          'La salud de la cámara cambió. Actualiza y vuelve a intentar.',
+        );
+      return null;
+    }
+    if (
+      mode === 'recovery' &&
+      previous?.ticketStatus !== 'created' &&
+      !previous?.pendingReopenNote
+    ) {
+      return null;
+    }
+    if (
+      mode === 'check' &&
+      previous?.ticketStatus !== 'created' &&
+      !previous?.pendingReopenNote &&
+      !previous?.lastError
+    ) {
+      return null;
+    }
+    const claimNow = Date.now();
+    if ((previous?.claim?.expiresAt ?? 0) > claimNow) {
+      if (mode === 'manual')
+        throw new Error('Ya se está gestionando el ticket de este punto.');
+      return null;
+    }
+    transaction.set(
+      ref,
+      { claim: { token, expiresAt: claimNow + TICKET_CLAIM_MS } },
+      { merge: true },
+    );
+    return { previous };
+  });
+  if (!acquired) return null;
+  const { previous } = acquired;
+  let statusOnError = previous?.ticketStatus ?? 'error';
 
-  if (
-    previous?.ticketStatus === 'created' &&
-    typeof previous.ticketId === 'number'
-  ) {
-    return previous as CameraTicketStateDoc;
-  }
+  const save = async (
+    changes: Partial<CameraTicketStateDoc>,
+    retainClaim = false,
+  ) => {
+    await db.runTransaction(async (transaction) => {
+      const current = (await transaction.get(ref)).data() as
+        CameraTicketStateDoc | undefined;
+      if (current?.claim?.token !== token) {
+        throw new Error(
+          'La reserva del ticket expiró durante la conciliación.',
+        );
+      }
+      transaction.set(
+        ref,
+        {
+          ...changes,
+          claim: retainClaim ? current.claim : null,
+          lastEvaluatedDate: evaluation.latestDate,
+          updatedAt: Date.now(),
+        },
+        { merge: true },
+      );
+    });
+  };
 
-  const startedDate = evaluation.incidentStartDate ?? evaluation.latestDate;
-  const subject = ticketSubject(binding, startedDate);
-  await ref.set(
-    {
+  try {
+    if (mode === 'recovery') {
+      let ticketId =
+        previous?.ticketStatus === 'created' ? previous.ticketId : null;
+      const pendingNote = previous?.pendingReopenNote;
+      if (pendingNote) {
+        const tickets = await readPointTickets(key, binding);
+        const reopened = tickets.find(
+          (ticket) => ticket.id === pendingNote.ticketId,
+        );
+        if (
+          reopened &&
+          decideCameraTicket([reopened], await getStages(), Date.now())
+            .action === 'reuse'
+        ) {
+          await postTicketNote(key, reopened.id, pendingNote.body);
+          ticketId = reopened.id;
+          await ref.set(
+            {
+              ticketId,
+              ticketStatus: 'created',
+              ticketSubject: reopened.name,
+              incidentStartedDate: pendingNote.startedDate,
+              pendingReopenNote: null,
+            },
+            { merge: true },
+          );
+          statusOnError = 'created';
+        } else {
+          await ref.set({ pendingReopenNote: null }, { merge: true });
+        }
+      }
+      if (!ticketId) {
+        await save({});
+        return null;
+      }
+      await postTicketNote(
+        key,
+        ticketId,
+        `SIGNAM detectó recuperación del punto ${binding.measurementPointId} ` +
+          `(Location ID vigente ${binding.locationId}) el ${evaluation.latestDate}. ` +
+          'El cierre del ticket corresponde al equipo técnico.',
+      );
+      await save({
+        ...binding,
+        ticketId,
+        ticketStatus: 'recovery_notified',
+        recoveryNotifiedAt: now,
+        lastError: null,
+      });
+      return { recovered: true };
+    }
+
+    const tickets = await readPointTickets(key, binding);
+    const stages = tickets.length ? await getStages() : [];
+    const decision = decideCameraTicket(
+      tickets,
+      stages,
+      Date.now(),
+      previous?.ticketId,
+    );
+    if (mode === 'check' && decision.action !== 'reuse') {
+      const changes = {
+        ticketStatus: 'closed',
+        pendingReopenNote: null,
+        lastError: null,
+      } satisfies Partial<CameraTicketStateDoc>;
+      await save(changes);
+      return {};
+    }
+
+    const startedDate = evaluation.incidentStartDate ?? evaluation.latestDate;
+    let ticketId: number;
+    let subject: string;
+    let pendingNote = previous?.pendingReopenNote;
+    if (decision.action === 'reopen' && decision.ticket) {
+      const stageId = inProgressStageId(stages);
+      ticketId = decision.ticket.id;
+      subject = decision.ticket.name;
+      pendingNote = {
+        ticketId,
+        startedDate,
+        body:
+          `SIGNAM reabrió el ticket del punto ${binding.measurementPointId} ` +
+          `por una falla detectada el ${evaluation.latestDate}: ${statusLabel(evaluation.currentStatus)}.`,
+      };
+      await ref.set({ pendingReopenNote: pendingNote }, { merge: true });
+      const written = await odooCall<boolean>(key, 'helpdesk.ticket', 'write', {
+        ids: [ticketId],
+        vals: { stage_id: stageId },
+      });
+      if (written !== true)
+        throw new Error('Odoo no confirmó la reapertura del ticket.');
+    } else if (decision.action === 'reuse' && decision.ticket) {
+      ticketId = decision.ticket.id;
+      subject = decision.ticket.name;
+    } else {
+      const baseSubject = ticketSubject(binding, startedDate);
+      const previousWithSameSubject = tickets.find(
+        (ticket) =>
+          ticket.name === baseSubject ||
+          ticket.name.startsWith(baseSubject + ' [reincidencia #'),
+      );
+      subject = previousWithSameSubject
+        ? `${baseSubject} [reincidencia #${previousWithSameSubject.id}]`
+        : baseSubject;
+      ticketId = await createOdooTicket(
+        key,
+        binding,
+        evaluation,
+        subject,
+        decision.ticket?.id,
+      );
+    }
+
+    if (pendingNote?.ticketId === ticketId) {
+      await postTicketNote(key, ticketId, pendingNote.body);
+    }
+    const state: CameraTicketStateDoc = {
       schemaVersion: 1,
       ...binding,
-      ticketId: null,
-      ticketStatus: 'creating',
-      creationMode: mode,
+      ticketId,
+      ticketStatus: 'created',
+      creationMode:
+        mode === 'check' ? (previous?.creationMode ?? 'manual') : mode,
       incidentStartedDate: startedDate,
       ticketSubject: subject,
       lastError: null,
       createdAt:
-        typeof previous?.createdAt === 'number' ? previous.createdAt : now,
+        previous?.ticketId === ticketId ? (previous.createdAt ?? now) : now,
       updatedAt: now,
       recoveryNotifiedAt: null,
-    },
-    { merge: true },
-  );
-
-  try {
-    const created = await createOdooTicket(key, binding, evaluation);
-    const state: CameraTicketStateDoc = {
-      schemaVersion: 1,
-      ...binding,
-      ticketId: created.ticketId,
-      ticketStatus: 'created',
-      creationMode: mode,
-      incidentStartedDate: startedDate,
-      ticketSubject: created.subject,
-      lastError: null,
-      createdAt: now,
-      updatedAt: now,
-      recoveryNotifiedAt: null,
+      pendingReopenNote: null,
     };
-    await ref.set(state, { merge: true });
-    return state;
+    await save(state);
+    return {
+      ticketId,
+      ...(decision.action === 'create' ? { created: true } : {}),
+    };
   } catch (reason) {
-    const message =
-      reason instanceof Error
-        ? reason.message
-        : 'Error desconocido al crear ticket.';
-    await ref.set(
+    await save(
       {
-        ticketStatus: 'error',
-        lastError: message,
-        updatedAt: now,
+        ticketStatus: statusOnError,
+        lastError:
+          reason instanceof Error
+            ? reason.message
+            : 'No fue posible gestionar el ticket.',
       },
-      { merge: true },
+      reason instanceof UnconfirmedTicketCreation,
     );
     throw reason;
   }
@@ -454,78 +743,36 @@ export async function reconcileAutomaticCameraTickets(
   now: number,
 ): Promise<{ created: number; recovered: number; errors: number }> {
   const bindings = buildCameraPointBindings(screens);
-  let created = 0;
-  let recovered = 0;
-  let errors = 0;
+  const summary = { created: 0, recovered: 0, errors: 0 };
+  let stageRequest: Promise<OdooHelpdeskStage[]> | undefined;
+  const getStages = () => (stageRequest ??= readLiverpoolStages(key));
 
   for (const evaluation of evaluations) {
     const binding = bindings.get(evaluation.locationId);
     if (!binding) continue;
-    const ref = db
-      .collection(CAMERA_TICKET_STATE_COLLECTION)
-      .doc(binding.measurementPointId);
-    const snap = await ref.get();
-    const state = snap.data() as Partial<CameraTicketStateDoc> | undefined;
-
-    if (evaluation.currentStatus === 'normal') {
-      if (
-        state?.ticketStatus === 'created' &&
-        typeof state.ticketId === 'number'
-      ) {
-        try {
-          await postRecoveryComment(
-            key,
-            state.ticketId,
-            binding,
-            evaluation.latestDate,
-          );
-          await ref.set(
-            {
-              ...binding,
-              ticketStatus: 'recovery_notified',
-              recoveryNotifiedAt: now,
-              updatedAt: now,
-              lastError: null,
-            },
-            { merge: true },
-          );
-          recovered += 1;
-        } catch (reason) {
-          errors += 1;
-          await ref.set(
-            {
-              lastError:
-                reason instanceof Error
-                  ? reason.message
-                  : 'No fue posible comentar la recuperación.',
-              updatedAt: now,
-            },
-            { merge: true },
-          );
-        }
-      }
-      continue;
-    }
-
-    if (evaluation.currentStatus !== 'no_ots') continue;
-    if (state?.ticketStatus === 'created') continue;
-
+    const mode =
+      evaluation.currentStatus === 'normal'
+        ? 'recovery'
+        : evaluation.currentStatus === 'no_ots'
+          ? 'automatic'
+          : 'check';
     try {
-      await createTicketForEvaluation(
+      const result = await syncPointTicket(
         db,
         key,
         binding,
         evaluation,
-        'automatic',
+        mode,
         now,
+        getStages,
       );
-      created += 1;
+      if (result?.created) summary.created += 1;
+      if (result?.recovered) summary.recovered += 1;
     } catch {
-      errors += 1;
+      summary.errors += 1;
     }
   }
-
-  return { created, recovered, errors };
+  return summary;
 }
 
 export async function createManualCameraTicket(
@@ -534,7 +781,7 @@ export async function createManualCameraTicket(
   evaluation: TicketHealthEvaluation,
   screens: readonly ScreenDoc[],
   now: number,
-): Promise<CameraTicketStateDoc> {
+): Promise<number> {
   if (
     evaluation.currentStatus !== 'no_measurement' &&
     evaluation.currentStatus !== 'partial_measurement'
@@ -549,12 +796,15 @@ export async function createManualCameraTicket(
       'La cámara no tiene un Punto SIGNAM válido asociado al Location ID vigente.',
     );
   }
-  return createTicketForEvaluation(
+  const result = await syncPointTicket(
     db,
     key,
     binding,
     evaluation,
     'manual',
     now,
+    () => readLiverpoolStages(key),
   );
+  if (!result?.ticketId) throw new Error('Odoo no devolvió un folio válido.');
+  return result.ticketId;
 }

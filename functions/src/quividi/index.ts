@@ -1063,6 +1063,7 @@ export const cameraHealthOverview = onCall(
       tickets.set(doc.id, doc.data() as Partial<CameraTicketStateDoc>);
     }
 
+    const ticketReadAt = Date.now();
     for (const camera of overview.cameras) {
       const binding = bindings.get(camera.locationId);
       if (!binding) continue;
@@ -1074,16 +1075,20 @@ export const cameraHealthOverview = onCall(
       camera.ticketError =
         typeof ticket?.lastError === 'string' ? ticket.lastError : null;
 
-      if (ticket?.ticketStatus === 'creating') {
+      if ((ticket?.claim?.expiresAt ?? 0) > ticketReadAt) {
         camera.ticketStatus = 'creating';
+      } else if (camera.currentStatus === 'normal') {
+        const previousStatus = ticket?.ticketStatus;
+        camera.ticketStatus =
+          previousStatus === 'recovery_notified' || previousStatus === 'created'
+            ? previousStatus
+            : 'not_needed';
+      } else if (ticket?.lastError) {
+        camera.ticketStatus = 'error';
+        camera.canCreateTicket =
+          camera.currentStatus !== 'no_ots' && canCreateTickets;
       } else if (ticket?.ticketStatus === 'created') {
         camera.ticketStatus = 'created';
-      } else if (ticket?.ticketStatus === 'recovery_notified') {
-        camera.ticketStatus = 'recovery_notified';
-      } else if (ticket?.ticketStatus === 'error') {
-        camera.ticketStatus = 'error';
-      } else if (camera.currentStatus === 'normal') {
-        camera.ticketStatus = 'not_needed';
       } else if (camera.currentStatus === 'no_ots') {
         camera.ticketAction = 'automatic';
         camera.ticketStatus = 'auto_pending';
@@ -1210,7 +1215,7 @@ export const cameraHealthRefresh = onCall(
 export const createCameraHealthTicket = onCall(
   {
     secrets: [ODOO_API_KEY],
-    timeoutSeconds: 60,
+    timeoutSeconds: 210,
     memory: '256MiB',
   },
   async (request): Promise<{ ticketId: number }> => {
@@ -1270,7 +1275,7 @@ export const createCameraHealthTicket = onCall(
       ...(doc.data() as ScreenDoc),
     }));
     try {
-      const ticket = await createManualCameraTicket(
+      const ticketId = await createManualCameraTicket(
         db,
         ODOO_API_KEY.value(),
         {
@@ -1284,10 +1289,7 @@ export const createCameraHealthTicket = onCall(
         screens,
         Date.now(),
       );
-      if (typeof ticket.ticketId !== 'number') {
-        throw new Error('Odoo no devolvió un folio válido.');
-      }
-      return { ticketId: ticket.ticketId };
+      return { ticketId };
     } catch (reason) {
       throw new HttpsError(
         'internal',

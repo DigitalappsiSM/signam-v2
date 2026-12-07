@@ -37,6 +37,12 @@ const RULES = [
     why: 'Las ventanas, recuperación incremental y controles de API deben describir la ingesta vigente.',
   },
   {
+    name: 'Tickets de cámaras Liverpool',
+    code: [/^functions\/src\/quividi\/odooTickets\.ts$/],
+    docs: ['AGENTS.md'],
+    why: 'La reapertura y creación de tickets deben seguir la regla operativa documentada.',
+  },
+  {
     name: 'Análisis de incidencias Odoo',
     code: [
       /^functions\/src\/odoo\//,

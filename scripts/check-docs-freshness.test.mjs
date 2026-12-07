@@ -95,3 +95,11 @@ it('protege recuperación y ventanas de ingesta Quividi', () => {
     expect(evaluate([path, 'docs/QUIVIDI_INGESTION.md']).failures).toHaveLength(0);
   }
 });
+
+it('exige la regla operativa al cambiar la gestión de tickets de cámaras Liverpool', () => {
+  const path = 'functions/src/quividi/odooTickets.ts';
+  expect(evaluate([path]).failures.map(({ rule }) => rule.name)).toContain(
+    'Tickets de cámaras Liverpool',
+  );
+  expect(evaluate([path, 'AGENTS.md']).failures).toHaveLength(0);
+});
