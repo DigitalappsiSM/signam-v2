@@ -844,6 +844,17 @@ export function DigitalOperationsPage() {
                             title={`Campaña ${item.campaignNumber}`}
                           />
                           <div className="do-campaign">
+                            {item.advertiser && (
+                              <strong className="do-campaign__name">
+                                Anunciante · {item.advertiser}
+                              </strong>
+                            )}
+                            {item.client && (
+                              <span>Cliente · {item.client}</span>
+                            )}
+                            {item.product && (
+                              <span>Producto · {item.product}</span>
+                            )}
                             <span className="do-campaign__creativity">
                               {item.creativityId || 'Pendiente de creatividad'}
                               {item.lineNumber && ` · Línea ${item.lineNumber}`}

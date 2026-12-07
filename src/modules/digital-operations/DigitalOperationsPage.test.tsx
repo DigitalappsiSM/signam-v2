@@ -206,6 +206,9 @@ describe('DigitalOperationsPage', () => {
       await screen.findByText('Pendiente de creatividad · Línea 50')
     ).closest('tr')!;
     expect(within(row).getByText('MUPI DIGITAL')).toBeInTheDocument();
+    expect(within(row).getByText('Cliente · Cliente Uno')).toBeVisible();
+    expect(within(row).getByText('Producto · Producto Uno')).toBeVisible();
+    expect(within(row).getByText('Anunciante · Marca Uno')).toBeVisible();
     expect(within(row).getAllByRole('checkbox')).toHaveLength(3);
   });
 
