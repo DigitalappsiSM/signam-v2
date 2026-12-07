@@ -70,7 +70,11 @@ export async function buildDigitalExcel(input: DigitalExcelInput) {
       i.creativityStatus,
       new Date(`${i.fixationStart}T00:00:00Z`),
       new Date(`${i.fixationEnd}T00:00:00Z`),
-      i.placementMode === 'fixation' ? 'Fijación' : 'Continua',
+      i.placementMode === 'fixation'
+        ? 'Fijación'
+        : i.placementMode === 'continuous'
+          ? 'Continua'
+          : 'Por definir',
       i.centers,
       i.supports,
       i.placementRowIds.length,
@@ -102,7 +106,11 @@ export async function buildDigitalExcel(input: DigitalExcelInput) {
   for (const row of input.rows)
     detail.addRow([
       ...original.map((h) => row.sourceFields[h] ?? null),
-      row.placementMode === 'fixation' ? 'Fijación' : 'Continua',
+      row.placementMode === 'fixation'
+        ? 'Fijación'
+        : row.placementMode === 'continuous'
+          ? 'Continua'
+          : 'Por definir',
       row.retailerCode,
       row.supportCode,
       itemByRow.get(row.id) ?? '',

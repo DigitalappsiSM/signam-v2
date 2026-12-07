@@ -1,11 +1,4 @@
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  runTransaction,
-  setDoc,
-} from 'firebase/firestore';
+import { collection, doc, getDocs, runTransaction } from 'firebase/firestore';
 import { getFirebase } from './firebase';
 import {
   addDigitalComment,
@@ -33,12 +26,15 @@ export async function ensureDigitalTracking(
   ids: readonly string[],
   actor: Actor,
 ) {
+  const db = database();
   await Promise.all(
-    ids.map(async (id) => {
-      const ref = doc(database(), NAME, id);
-      if (!(await getDoc(ref)).exists())
-        await setDoc(ref, createDigitalTracking(id, actor));
-    }),
+    ids.map((id) =>
+      runTransaction(db, async (tx) => {
+        const ref = doc(db, NAME, id);
+        if (!(await tx.get(ref)).exists())
+          tx.set(ref, createDigitalTracking(id, actor));
+      }),
+    ),
   );
 }
 async function mutate(

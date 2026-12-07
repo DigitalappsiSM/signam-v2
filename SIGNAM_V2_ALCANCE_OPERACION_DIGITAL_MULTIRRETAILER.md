@@ -1111,3 +1111,18 @@ Al finalizar, reportar:
 7. Cualquier decisión pendiente que no haya podido resolverse sin inventar una regla de negocio.
 
 No hacer merge ni despliegue automático.
+
+
+## Mupi Digital de Chedraui
+
+Importación Digital acepta el perfil CHEDRAUI / MUPI DIGITAL (Grassfish).
+Un administrador puede agregar los perfiles iniciales faltantes a un catálogo
+existente. Cada línea Ekon por catorcena conserva sus tres checks. Si falta
+Creatividad Id, la línea aparece como Pendiente de creatividad y el ID se
+completa sobre el mismo seguimiento cuando llega en una reimportación.
+Un Tipo Fijación vacío se muestra como Por definir. Se conserva el Comercial
+de Ekon para la futura asignación de acceso.
+
+Las cargas parciales actualizan las líneas recibidas. Solo la confirmación de
+archivo completo activa las bajas por ausencia dentro de cada cadena, formato
+y catorcena con fechas coincidentes presentes en esa carga.

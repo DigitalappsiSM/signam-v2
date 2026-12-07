@@ -5,21 +5,27 @@ import {
 } from './models';
 import { comparisonText } from './normalize';
 
+export const MUPI_DIGITAL = 'MUPI_DIGITAL';
+
 export function initialDigitalProfiles(
   actor: Actor,
   now = Date.now(),
 ): DigitalSupportProfile[] {
-  return ['CHEDRAUI', 'LA COMER'].map((retailer) => ({
-    id: `${retailer.toLowerCase().replace(/ /g, '-')}-copete-digital`,
+  return [
+    { retailer: 'CHEDRAUI', support: 'COPETE DIGITAL', cmsName: null },
+    { retailer: 'LA COMER', support: 'COPETE DIGITAL', cmsName: null },
+    { retailer: 'CHEDRAUI', support: 'MUPI DIGITAL', cmsName: 'Grassfish' },
+  ].map(({ retailer, support, cmsName }) => ({
+    id: `${retailer.toLowerCase().replace(/ /g, '-')}-${support.toLowerCase().replace(/ /g, '-')}`,
     retailerCode: retailer.replace(/ /g, '_'),
     retailerLabel: retailer,
     retailerAliases: [retailer],
-    supportCode: 'COPETE_DIGITAL',
-    supportLabel: 'COPETE DIGITAL',
-    articleAliases: ['COPETE DIGITAL'],
+    supportCode: support.replace(/ /g, '_'),
+    supportLabel: support,
+    articleAliases: [support],
     sourceSchema: DIGITAL_SOURCE_SCHEMA,
     periodicity: 'fortnight',
-    cmsName: null,
+    cmsName,
     trackingTemplate: 'external-cms-basic',
     fixationTypeMap: { FIJACION: 'fixation', REVISION: 'continuous' },
     active: true,

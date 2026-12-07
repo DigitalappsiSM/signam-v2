@@ -40,7 +40,7 @@ export function buildDigitalDashboard(
     byRetailer: count(active.map((i) => i.retailerLabel)),
     bySupport: count(active.map((i) => i.supportLabel)),
     byPeriod: count(active.map((i) => i.periodId)),
-    byPlacementMode: count(active.map((i) => i.placementMode)),
+    byPlacementMode: count(active.map((i) => i.placementMode ?? 'pending')),
     totalCenters: active.reduce((s, i) => s + i.centers, 0),
     totalSupports: active.reduce((s, i) => s + i.supports, 0),
     byClientAdvertiser: count(

@@ -192,9 +192,10 @@ describe('resolución, agregación y diff', () => {
         'b',
       )[0]!.state,
     ).toBe('modificada');
-    expect(diffPlacementRows([old], [], new Set(['C17']), 'b')[0]!.state).toBe(
-      'no-incluida',
-    );
+    const replacement = { ...old, id: 'other', recordKey: 'other' };
+    expect(
+      diffPlacementRows([old], [replacement], new Set(['C17']), 'b')[1]!.state,
+    ).toBe('no-incluida');
     expect(diffPlacementRows([old], [], new Set(['C18']), 'b')).toHaveLength(0);
     expect(
       diffPlacementRows(
@@ -239,5 +240,127 @@ describe('seguimiento y dashboard aislados', () => {
       cancelledItems: 1,
       averageProgress: 0,
     });
+  });
+});
+
+describe('Mupi Digital de Chedraui', () => {
+  it('completa la creatividad de la línea sin cambiar la llave del seguimiento', () => {
+    const pending = parseDigitalWorkbook(
+      workbook([
+        row({
+          Artículo: 'MUPI DIGITAL',
+          Comercial: 'KAM Ekon',
+          'Tipo Fijación': '',
+          'Creatividad Id': '',
+        }),
+      ]),
+      profiles,
+    );
+    const complete = parseDigitalWorkbook(
+      workbook([
+        row({
+          Artículo: 'MUPI DIGITAL',
+          Comercial: 'KAM Ekon',
+        }),
+      ]),
+      profiles,
+    );
+    expect(pending.issues).toEqual([]);
+    expect(
+      detectConflicts([...pending.rows, ...pending.rows, ...complete.rows])[0],
+    ).toMatchObject({
+      kind: 'logical-conflict',
+      rowIndexes: [0, 1, 2],
+      differentFields: expect.arrayContaining(['creativityId']),
+    });
+    expect(pending.rows[0]).toMatchObject({
+      placementMode: null,
+      creativityId: '',
+      commercial: 'KAM Ekon',
+    });
+    const original = aggregateOperationalItems(
+      pending.rows,
+      profiles,
+      'preview',
+    )[0]!;
+    const checks = updateDigitalCheck(
+      createDigitalTracking(original.id, actor),
+      'downloadLink',
+      true,
+      actor,
+    );
+    const periods = new Set(['C17']);
+    const [updated] = diffPlacementRows(
+      pending.rows,
+      complete.rows,
+      periods,
+      'second',
+    );
+    expect(updated).toMatchObject({
+      state: 'modificada',
+      after: {
+        id: pending.rows[0]!.id,
+        creativityId: '62382',
+      },
+    });
+    const [item] = aggregateOperationalItems(
+      [updated!.after],
+      profiles,
+      'second',
+    );
+    expect(item).toMatchObject({
+      id: checks.operationalItemId,
+      creativityId: '62382',
+      cmsName: 'Grassfish',
+    });
+    expect(
+      diffPlacementRows([updated!.after], pending.rows, periods, 'third')[0]
+        ?.after.creativityId,
+    ).toBe('62382');
+  });
+
+  it('mantiene checks independientes por línea y acota las ausencias al circuito y fechas', () => {
+    const existing = parseDigitalWorkbook(
+      workbook([
+        row(),
+        row({ Artículo: 'MUPI DIGITAL' }),
+        row({
+          Artículo: 'MUPI DIGITAL',
+          'Línea campaña': 80,
+          'Tipo Fijación': 'Revisión',
+        }),
+      ]),
+      profiles,
+    ).rows;
+    const later = parseDigitalWorkbook(
+      workbook([
+        row({
+          Artículo: 'MUPI DIGITAL',
+          Periodo: 'C17 - 11/08/2027 a 24/08/2027',
+        }),
+      ]),
+      profiles,
+    ).rows[0]!;
+    expect(
+      aggregateOperationalItems(existing, profiles, 'preview'),
+    ).toHaveLength(3);
+    const previous = [...existing, later];
+    const periods = new Set(['C17']);
+    const incoming = [existing[1]!];
+    expect(
+      diffPlacementRows(previous, incoming, periods, 'partial', 1, false),
+    ).toHaveLength(1);
+    const removed = diffPlacementRows(
+      previous,
+      incoming,
+      periods,
+      'full',
+      1,
+      true,
+    ).filter((entry) => entry.state === 'no-incluida');
+    expect(removed.map((entry) => entry.after.id)).toEqual([existing[2]!.id]);
+    expect(
+      diffPlacementRows(previous, [later], new Set(['C18']), 'other'),
+    ).toEqual([]);
   });
 });

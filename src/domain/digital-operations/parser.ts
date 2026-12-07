@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import { DIGITAL_HEADERS, MINIMUM_HEADERS } from './constants';
-import { matchProfile, placementMode } from './catalog';
+import { matchProfile, MUPI_DIGITAL, placementMode } from './catalog';
 import {
   civilDate,
   comparisonText,
@@ -116,7 +116,11 @@ export function parseDigitalWorkbook(
       get(values, 'Periodo Id'),
       get(values, 'Periodo'),
     );
-    const mode = placementMode(get(values, 'Tipo Fijación'));
+    const rawMode = get(values, 'Tipo Fijación');
+    const mode = placementMode(rawMode);
+    const isMupi = profile.supportCode === MUPI_DIGITAL;
+    const invalidMode = !mode && (!isMupi || !!normalizeText(rawMode));
+    const creativityId = identifier(get(values, 'Creatividad Id'));
     const fixationStart = civilDate(get(values, 'Fecha Fijación')),
       fixationEnd = civilDate(get(values, 'Fecha Retirada'));
     const centers = finiteCount(get(values, 'Nº Centros')),
@@ -130,8 +134,7 @@ export function parseDigitalWorkbook(
       'Línea campaña',
       'Fecha Fijación',
       'Fecha Retirada',
-      'Tipo Fijación',
-      'Creatividad Id',
+      ...(!isMupi ? ['Tipo Fijación', 'Creatividad Id'] : []),
       'Nº Centros',
       'Nº Soportes',
     ];
@@ -150,7 +153,7 @@ export function parseDigitalWorkbook(
         message: 'Periodo inválido o inconsistente con Periodo Id.',
         blocking: true,
       });
-    if (!mode)
+    if (invalidMode)
       issues.push({
         sourceRow,
         code: 'unknown-fixation',
@@ -173,7 +176,7 @@ export function parseDigitalWorkbook(
       });
     if (
       !period ||
-      !mode ||
+      invalidMode ||
       !fixationStart ||
       !fixationEnd ||
       centers == null ||
@@ -202,16 +205,16 @@ export function parseDigitalWorkbook(
     });
     const year = period.startDate.slice(0, 4),
       campaignNumber = identifier(get(values, 'Campaña')),
-      lineNumber = identifier(get(values, 'Línea campaña')),
-      creativityId = identifier(get(values, 'Creatividad Id'));
+      lineNumber = identifier(get(values, 'Línea campaña'));
     const recordKey = stableKey([
       year,
       campaignNumber,
       lineNumber,
       profile.retailerCode,
       profile.supportCode,
-      creativityId,
-      period.periodId,
+      ...(isMupi
+        ? [period.startDate, period.endDate]
+        : [creativityId, period.periodId]),
     ]);
     const logicalFlightKey = stableKey([
       year,
@@ -246,6 +249,7 @@ export function parseDigitalWorkbook(
       fixationStart,
       fixationEnd,
       placementMode: mode,
+      commercial: normalizeText(get(values, 'Comercial')),
       client: normalizeText(get(values, 'Cliente')),
       advertiser: normalizeText(get(values, 'Anunciante')),
       product: normalizeText(get(values, 'Producto')),

@@ -26,6 +26,7 @@ export function DigitalImportPage() {
     ),
     [groups, setGroups] = useState<DigitalConflictGroup[]>([]),
     [periods, setPeriods] = useState<string[]>([]),
+    [completeSnapshot, setCompleteSnapshot] = useState(false),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState('');
   const actor = { uid: user?.uid ?? '', email: user?.email ?? '' };
@@ -33,6 +34,7 @@ export function DigitalImportPage() {
   async function analyze(selected: File) {
     setBusy(true);
     setMessage('');
+    setCompleteSnapshot(false);
     try {
       const stored = await listDigitalProfiles();
       const active = stored.length ? stored : profiles;
@@ -48,11 +50,13 @@ export function DigitalImportPage() {
       setBusy(false);
     }
   }
-  function confirm(group: DigitalConflictGroup) {
+  function confirm(
+    group: DigitalConflictGroup,
+    selectedIndex = group.rowIndexes[0],
+  ) {
     if (!result) return;
-    const firstIndex = group.rowIndexes[0];
-    if (firstIndex === undefined) return;
-    const accepted = [firstIndex];
+    if (selectedIndex === undefined) return;
+    const accepted = [selectedIndex];
     const resolution = resolveConflict(
       group,
       group.kind === 'exact-duplicate' ? 'keep-one' : 'choose-primary',
@@ -77,6 +81,7 @@ export function DigitalImportPage() {
         profiles,
         periods: result.periods,
         confirmedPeriodIds: periods,
+        completeSnapshot,
         resolutions,
         sourceRows: result.sourceRows,
         ignored: result.ignored.length,
@@ -98,12 +103,13 @@ export function DigitalImportPage() {
     !result ||
     result.issues.some((i) => i.blocking) ||
     !periods.length ||
+    !result.rows.some((row) => periods.includes(row.periodId)) ||
     groups.some((g) => !g.confirmed);
   return (
     <section>
       <PageHeader
         title="Importación Digital"
-        description="Seguimiento Campañas de La Comer y Chedraui · COPETE DIGITAL. Flujo completamente separado de Liverpool y Admira."
+        description="Seguimiento Campañas de Ekon para Copete Digital y Mupi Digital de Chedraui."
       />
       <div className="digital-card">
         <ol className="digital-steps">
@@ -196,19 +202,52 @@ export function DigitalImportPage() {
                   {g.differentFields.length > 0 && (
                     <p>Diferencias: {g.differentFields.join(', ')}</p>
                   )}
-                  <button
-                    type="button"
-                    disabled={g.confirmed}
-                    onClick={() => confirm(g)}
-                  >
-                    {g.confirmed
-                      ? 'Resolución confirmada'
-                      : 'Confirmar propuesta: conservar una'}
-                  </button>
+                  {g.confirmed ? (
+                    <span>Resolución confirmada</span>
+                  ) : g.kind === 'exact-duplicate' ? (
+                    <button type="button" onClick={() => confirm(g)}>
+                      Conservar una copia
+                    </button>
+                  ) : (
+                    g.rowIndexes.map((index) => (
+                      <button
+                        key={index}
+                        type="button"
+                        onClick={() => confirm(g, index)}
+                      >
+                        Conservar fila {result.rows[index]?.sourceRow}
+                        {' · '}
+                        {result.rows[index]?.creativityId ||
+                          'Pendiente de creatividad'}
+                      </button>
+                    ))
+                  )}
                 </div>
               ))
             )}
           </div>
+          {!!result.issues.length && (
+            <div className="digital-card">
+              <h2>Incidencias</h2>
+              <ul>
+                {result.issues.map((issue, index) => (
+                  <li key={index}>
+                    Fila {issue.sourceRow} · {issue.message}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <label className="digital-field">
+            <input
+              type="checkbox"
+              checked={completeSnapshot}
+              onChange={(event) => setCompleteSnapshot(event.target.checked)}
+            />
+            El archivo contiene todas las líneas de cada combinación de cadena,
+            formato y catorcena seleccionada que aparece en el archivo. Las
+            líneas ausentes en esas combinaciones se marcarán como no incluidas.
+          </label>
           <button
             className="button-primary"
             disabled={blocked || busy || !allowed}
