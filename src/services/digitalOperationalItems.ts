@@ -1,4 +1,4 @@
-import { collection, doc, getDocs, setDoc } from 'firebase/firestore';
+import { collection, doc, getDocs, runTransaction } from 'firebase/firestore';
 import { getFirebase } from './firebase';
 import type { DigitalOperationalItem } from '@/domain/digital-operations';
 const NAME = 'digitalOperationalItems';
@@ -16,9 +16,23 @@ export async function listDigitalOperationalItems() {
 export async function saveDigitalOperationalItems(
   items: readonly DigitalOperationalItem[],
 ) {
+  const db = database();
   await Promise.all(
     items.map(({ id, ...data }) =>
-      setDoc(doc(database(), NAME, id), data, { merge: true }),
+      runTransaction(db, async (tx) => {
+        const ref = doc(db, NAME, id);
+        const current = await tx.get(ref);
+        tx.set(
+          ref,
+          {
+            ...data,
+            firstBatchId: current.exists()
+              ? current.data().firstBatchId
+              : data.firstBatchId,
+          },
+          { merge: true },
+        );
+      }),
     ),
   );
 }

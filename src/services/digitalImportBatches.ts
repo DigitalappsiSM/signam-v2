@@ -17,6 +17,7 @@ import { getFirebase } from './firebase';
 import {
   aggregateOperationalItems,
   diffPlacementRows,
+  digitalOperationalKey,
   DIGITAL_SCHEMA_VERSION,
   DIGITAL_SOURCE_SCHEMA,
   type Actor,
@@ -128,6 +129,7 @@ export async function findCompletedDigitalBatch(
   contentHash: string,
   periodIds: readonly string[],
   resolutionHash: string,
+  completeSnapshot: boolean,
 ) {
   const s = await getDocs(
     query(
@@ -143,7 +145,8 @@ export async function findCompletedDigitalBatch(
         (b) =>
           b.status === 'completed' &&
           [...b.confirmedPeriodIds].sort().join(',') === scope &&
-          b.resolutionHash === resolutionHash,
+          b.resolutionHash === resolutionHash &&
+          (b.completeSnapshot ?? true) === completeSnapshot,
       ) ?? null
   );
 }
@@ -155,6 +158,7 @@ export interface CompleteDigitalImportInput {
   profiles: readonly DigitalSupportProfile[];
   periods: DigitalImportBatch['detectedPeriods'];
   confirmedPeriodIds: readonly string[];
+  completeSnapshot?: boolean;
   resolutions: readonly DigitalImportResolution[];
   sourceRows: number;
   ignored: number;
@@ -166,6 +170,7 @@ export async function completeDigitalImport(input: CompleteDigitalImportInput) {
     input.contentHash,
     input.confirmedPeriodIds,
     input.resolutionHash,
+    input.completeSnapshot === true,
   );
   if (prior) return { batch: prior, idempotent: true };
   const fb = firebase(),
@@ -183,6 +188,7 @@ export async function completeDigitalImport(input: CompleteDigitalImportInput) {
     status: 'processing',
     detectedPeriods: input.periods,
     confirmedPeriodIds: [...input.confirmedPeriodIds],
+    completeSnapshot: input.completeSnapshot === true,
     catalogProfileIds: [...new Set(input.rows.map((r) => r.profileId))],
     totals: {
       sourceRows: input.sourceRows,
@@ -226,54 +232,42 @@ export async function completeDigitalImport(input: CompleteDigitalImportInput) {
       scoped,
       new Set(input.confirmedPeriodIds),
       batchId,
+      now,
+      input.completeSnapshot === true,
     );
-    await saveDigitalPlacementRows(diff.map((e) => e.after));
-    await saveDigitalRevisions(diff, batchId, input.actor);
+    // A partial upload may update only some lines of an existing group.
+    const changed = diff.map((entry) => entry.after);
+    const affected = new Set(changed.map(digitalOperationalKey));
+    const changedIds = new Set(changed.map((row) => row.id));
+    const current = [
+      ...changed,
+      ...previous.filter(
+        (row) =>
+          affected.has(digitalOperationalKey(row)) && !changedIds.has(row.id),
+      ),
+    ];
     const items = aggregateOperationalItems(
-      diff
-        .filter(
-          (e) =>
-            e.after.active &&
-            input.confirmedPeriodIds.includes(e.after.periodId),
-        )
-        .map((e) => e.after),
+      current.filter((row) => row.active),
       input.profiles,
       batchId,
+      now,
     );
-    // Elementos operativos que un reimport confirmado dejó fuera: se conservan
-    // pero deben quedar inactivos para que el dashboard deje de contarlos. No se
-    // borra su tracking y se preserva su `firstBatchId` original (las reglas de
-    // Firestore exigen que no cambie).
-    const inactivatedRows = diff
-      .filter(
-        (e) =>
-          !e.after.active &&
-          input.confirmedPeriodIds.includes(e.after.periodId),
-      )
-      .map((e) => e.after);
-    const activeItemIds = new Set(items.map((i) => i.id));
-    const rowFirstBatch = new Map(
-      inactivatedRows.map((r) => [r.id, r.firstBatchId]),
-    );
+    const activeKeys = new Set(items.map((item) => item.operationalKey));
     const inactiveItems = aggregateOperationalItems(
-      inactivatedRows,
+      current.filter(
+        (row) => !row.active && !activeKeys.has(digitalOperationalKey(row)),
+      ),
       input.profiles,
       batchId,
-    )
-      .filter((i) => !activeItemIds.has(i.id))
-      .map((i) => ({
-        ...i,
-        active: false,
-        firstBatchId:
-          i.placementRowIds
-            .map((rid) => rowFirstBatch.get(rid))
-            .find((b) => b != null) ?? i.firstBatchId,
-      }));
+      now,
+    ).map((item) => ({ ...item, active: false }));
     await saveDigitalOperationalItems([...items, ...inactiveItems]);
     await ensureDigitalTracking(
-      items.map((i) => i.id),
+      items.map((item) => item.id),
       input.actor,
     );
+    await saveDigitalRevisions(diff, batchId, input.actor);
+    await saveDigitalPlacementRows(changed);
     await saveDigitalResolutions(
       input.resolutions.map((r) => ({ ...r, batchId })),
     );

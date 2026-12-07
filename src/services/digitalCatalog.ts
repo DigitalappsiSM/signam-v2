@@ -1,4 +1,10 @@
-import { collection, doc, getDocs, setDoc } from 'firebase/firestore';
+import {
+  collection,
+  doc,
+  getDocs,
+  runTransaction,
+  setDoc,
+} from 'firebase/firestore';
 import { getFirebase } from './firebase';
 import {
   initialDigitalProfiles,
@@ -19,12 +25,25 @@ export async function listDigitalProfiles() {
 }
 export async function seedDigitalProfiles(actor: Actor) {
   const existing = await listDigitalProfiles();
-  if (existing.length) return existing;
-  const profiles = initialDigitalProfiles(actor);
-  await Promise.all(
-    profiles.map(({ id, ...data }) => setDoc(doc(database(), NAME, id), data)),
+  const db = database();
+  const missing = initialDigitalProfiles(actor).filter(
+    (profile) =>
+      !existing.some(
+        (current) =>
+          current.id === profile.id ||
+          (current.retailerCode === profile.retailerCode &&
+            current.supportCode === profile.supportCode),
+      ),
   );
-  return profiles;
+  await Promise.all(
+    missing.map(({ id, ...data }) =>
+      runTransaction(db, async (tx) => {
+        const ref = doc(db, NAME, id);
+        if (!(await tx.get(ref)).exists()) tx.set(ref, data);
+      }),
+    ),
+  );
+  return listDigitalProfiles();
 }
 export async function saveDigitalProfile(
   profile: DigitalSupportProfile,

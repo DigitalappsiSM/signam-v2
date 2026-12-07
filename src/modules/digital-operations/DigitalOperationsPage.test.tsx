@@ -188,6 +188,26 @@ describe('DigitalOperationsPage', () => {
     expect(screen.getByText('HISTÓRICA')).toBeInTheDocument();
   });
 
+  it('muestra Mupis pendientes de creatividad con los checks del seguimiento', async () => {
+    vi.mocked(listDigitalOperationalItems).mockResolvedValue([
+      {
+        ...item({ id: 'mupi', campaignNumber: 'PRESIDENTE', creativityId: '' }),
+        periodStart: dayOffset(-1),
+        periodEnd: dayOffset(1),
+        supportCode: 'MUPI_DIGITAL',
+        supportLabel: 'MUPI DIGITAL',
+        lineNumber: '50',
+        placementMode: null,
+      },
+    ]);
+    render(<DigitalOperationsPage />);
+    const row = (
+      await screen.findByText('Pendiente de creatividad · Línea 50')
+    ).closest('tr')!;
+    expect(within(row).getByText('MUPI DIGITAL')).toBeInTheDocument();
+    expect(within(row).getAllByRole('checkbox')).toHaveLength(3);
+  });
+
   it('edita checks inline y actualiza el estado de avance', async () => {
     const updated = updateDigitalCheck(
       tracking('current'),

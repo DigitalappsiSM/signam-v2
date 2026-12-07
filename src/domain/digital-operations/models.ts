@@ -59,7 +59,8 @@ export interface DigitalPlacementRow {
   periodEnd: string;
   fixationStart: string;
   fixationEnd: string;
-  placementMode: PlacementMode;
+  placementMode: PlacementMode | null;
+  commercial?: string;
   client: string;
   advertiser: string;
   product: string;
@@ -96,7 +97,8 @@ export interface DigitalOperationalItem {
   periodEnd: string;
   fixationStart: string;
   fixationEnd: string;
-  placementMode: PlacementMode;
+  placementMode: PlacementMode | null;
+  commercial?: string;
   client: string;
   advertiser: string;
   product: string;
@@ -106,6 +108,7 @@ export interface DigitalOperationalItem {
   centers: number;
   supports: number;
   placementRowIds: string[];
+  lineNumber?: string;
   active: boolean;
   firstBatchId: string;
   lastBatchId: string;
@@ -155,6 +158,7 @@ export interface DigitalImportBatch {
     endDate: string;
   }>;
   confirmedPeriodIds: string[];
+  completeSnapshot?: boolean;
   catalogProfileIds: string[];
   totals: {
     sourceRows: number;

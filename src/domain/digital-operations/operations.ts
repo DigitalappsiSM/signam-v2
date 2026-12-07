@@ -4,7 +4,21 @@ import type {
   DigitalPlacementRow,
   DigitalSupportProfile,
 } from './models';
+import { MUPI_DIGITAL } from './catalog';
 import { hashText, stableKey } from './normalize';
+
+export function digitalOperationalKey(row: DigitalPlacementRow): string {
+  return row.supportCode === MUPI_DIGITAL
+    ? row.recordKey
+    : stableKey([
+        row.year,
+        row.campaignNumber,
+        row.retailerCode,
+        row.supportCode,
+        row.creativityId,
+        row.periodId,
+      ]);
+}
 
 export function aggregateOperationalItems(
   rows: readonly DigitalPlacementRow[],
@@ -14,14 +28,7 @@ export function aggregateOperationalItems(
 ): DigitalOperationalItem[] {
   const groups = new Map<string, DigitalPlacementRow[]>();
   for (const row of rows) {
-    const key = stableKey([
-      row.year,
-      row.campaignNumber,
-      row.retailerCode,
-      row.supportCode,
-      row.creativityId,
-      row.periodId,
-    ]);
+    const key = digitalOperationalKey(row);
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   return [...groups.entries()].map(([operationalKey, group]) => {
@@ -62,6 +69,10 @@ export function aggregateOperationalItems(
       fixationStart: first.fixationStart,
       fixationEnd: first.fixationEnd,
       placementMode: first.placementMode,
+      commercial: first.commercial ?? '',
+      ...(first.supportCode === MUPI_DIGITAL && {
+        lineNumber: first.lineNumber,
+      }),
       client: first.client,
       advertiser: first.advertiser,
       product: first.product,
@@ -72,7 +83,7 @@ export function aggregateOperationalItems(
       supports: group.reduce((sum, r) => sum + (r.supports ?? 0), 0),
       placementRowIds: group.map((r) => r.id),
       active: true,
-      firstBatchId: batchId,
+      firstBatchId: first.firstBatchId,
       lastBatchId: batchId,
       updatedAt: now,
     };
@@ -90,12 +101,24 @@ export function diffPlacementRows(
   confirmedPeriods: ReadonlySet<string>,
   batchId: string,
   now = Date.now(),
+  completeSnapshot = true,
 ): DigitalDiffEntry[] {
+  const scopeKey = (row: DigitalPlacementRow) =>
+    stableKey([
+      row.retailerCode,
+      row.supportCode,
+      row.periodId,
+      row.periodStart,
+      row.periodEnd,
+    ]);
+  const scoped = incoming.filter((row) => confirmedPeriods.has(row.periodId));
+  const scope = new Set(scoped.map(scopeKey));
   const old = new Map(previous.map((r) => [r.recordKey, r])),
-    next = new Map(incoming.map((r) => [r.recordKey, r]));
+    next = new Map(scoped.map((r) => [r.recordKey, r]));
   const result: DigitalDiffEntry[] = [];
-  for (const row of incoming) {
+  for (const row of scoped) {
     const before = old.get(row.recordKey);
+    const creativityId = row.creativityId || before?.creativityId || '';
     const state: DigitalDiffState = !before
       ? 'nueva'
       : !before.active
@@ -108,6 +131,17 @@ export function diffPlacementRows(
       before: before ?? null,
       after: {
         ...row,
+        creativityId,
+        logicalFlightKey: row.creativityId
+          ? row.logicalFlightKey
+          : (before?.logicalFlightKey ?? row.logicalFlightKey),
+        placementMode: row.placementMode ?? before?.placementMode ?? null,
+        creativityTitle: row.creativityId
+          ? row.creativityTitle
+          : (before?.creativityTitle ?? row.creativityTitle),
+        creativityStatus: row.creativityId
+          ? row.creativityStatus
+          : (before?.creativityStatus ?? row.creativityStatus),
         id: before?.id ?? row.id,
         firstBatchId: before?.firstBatchId ?? batchId,
         lastBatchId: batchId,
@@ -124,7 +158,8 @@ export function diffPlacementRows(
     if (
       !next.has(before.recordKey) &&
       before.active &&
-      confirmedPeriods.has(before.periodId)
+      completeSnapshot &&
+      scope.has(scopeKey(before))
     )
       result.push({
         state: 'no-incluida',

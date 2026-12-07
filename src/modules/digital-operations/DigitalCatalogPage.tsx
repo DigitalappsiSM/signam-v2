@@ -4,7 +4,10 @@ import { can } from '@/app/permissions';
 import { PageHeader } from '@/components/PageHeader';
 import { EntityAvatar } from '@/components/EntityAvatar';
 import { toInitials } from '@/lib/initials';
-import type { DigitalSupportProfile } from '@/domain/digital-operations';
+import {
+  initialDigitalProfiles,
+  type DigitalSupportProfile,
+} from '@/domain/digital-operations';
 import {
   listDigitalProfiles,
   saveDigitalProfile,
@@ -16,6 +19,15 @@ export function DigitalCatalogPage() {
   const [profiles, setProfiles] = useState<DigitalSupportProfile[]>([]);
   const actor = { uid: user?.uid ?? '', email: user?.email ?? '' },
     manage = !!user && can(user.role, 'digitalCatalog.manage');
+  const hasMissingProfiles = initialDigitalProfiles(actor).some(
+    (profile) =>
+      !profiles.some(
+        (current) =>
+          current.id === profile.id ||
+          (current.retailerCode === profile.retailerCode &&
+            current.supportCode === profile.supportCode),
+      ),
+  );
   async function load() {
     setProfiles(await listDigitalProfiles());
   }
@@ -36,9 +48,9 @@ export function DigitalCatalogPage() {
         title="Catálogo de soportes digitales"
         description="Perfiles exactos autorizados para el flujo multirretailer."
       />
-      {profiles.length === 0 && (
+      {hasMissingProfiles && (
         <button disabled={!manage} onClick={() => void seed()}>
-          Crear perfiles iniciales
+          Agregar perfiles iniciales faltantes
         </button>
       )}
       <div className="digital-table-wrap">

@@ -9,33 +9,30 @@ import { hashText, stableKey } from './normalize';
 export function detectConflicts(
   rows: readonly DigitalPlacementRow[],
 ): DigitalConflictGroup[] {
-  const exact = new Map<string, number[]>();
-  rows.forEach((row, index) =>
-    exact.set(row.fingerprint, [...(exact.get(row.fingerprint) ?? []), index]),
-  );
-  const exactGroups = [...exact.entries()]
-    .filter(([, indexes]) => indexes.length > 1)
-    .map(([key, rowIndexes]) => ({
-      id: hashText(`exact:${key}`),
-      kind: 'exact-duplicate' as const,
-      rowIndexes,
-      differentFields: [],
-      confirmed: false,
-      action: 'keep-one' as const,
-    }));
-  const exactIndexes = new Set(exactGroups.flatMap((g) => g.rowIndexes));
-  const logical = new Map<string, number[]>();
+  const byKey = new Map<string, number[]>();
   rows.forEach((row, index) => {
-    if (!exactIndexes.has(index))
-      logical.set(row.recordKey, [
-        ...(logical.get(row.recordKey) ?? []),
-        index,
-      ]);
+    const indexes = byKey.get(row.recordKey) ?? [];
+    indexes.push(index);
+    byKey.set(row.recordKey, indexes);
   });
-  const logicalGroups = [...logical.entries()]
+  return [...byKey.entries()]
     .filter(([, indexes]) => indexes.length > 1)
     .map(([key, rowIndexes]) => {
+      const fingerprints = new Set(
+        rowIndexes.map((index) => rows[index]!.fingerprint),
+      );
+      if (fingerprints.size === 1) {
+        return {
+          id: hashText(`exact:${rows[rowIndexes[0]!]!.fingerprint}`),
+          kind: 'exact-duplicate',
+          rowIndexes,
+          differentFields: [],
+          confirmed: false,
+          action: 'keep-one',
+        };
+      }
       const fields: (keyof DigitalPlacementRow)[] = [
+        'commercial',
         'client',
         'advertiser',
         'product',
@@ -44,6 +41,7 @@ export function detectConflicts(
         'placementMode',
         'centers',
         'supports',
+        'creativityId',
         'creativityTitle',
         'creativityStatus',
       ];
@@ -60,7 +58,6 @@ export function detectConflicts(
         confirmed: false,
       };
     });
-  return [...exactGroups, ...logicalGroups];
 }
 
 export function resolveConflict(

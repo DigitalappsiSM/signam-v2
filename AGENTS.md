@@ -1464,8 +1464,17 @@ Determinante + Artículo` (`identity.ts`). Perfilado sobre el archivo real
   fuente y no cancelados; genera `CHEDRAUI` y `LACOMER` con las diez columnas del
   formato acordado, concatena la bitácora en `Comentarios` y conserva `Arte`
   vacío con su ancho. No reutiliza ni modifica exportadores Liverpool.
-- Las ausencias solo se inactivan dentro de catorcenas confirmadas. Nunca hay
-  borrado físico y una reimportación conserva checks, comentarios y cancelación.
+- Mupi Digital de Chedraui entra por Importación Digital con el perfil de
+  Grassfish. Su identidad de fila y seguimiento usa campaña + línea Ekon +
+  retailer + formato + fechas de catorcena. La creatividad puede llegar
+  después: se completa en el mismo registro y un vacío posterior conserva el
+  valor anterior. Cada línea mantiene sus tres checks y su bitácora.
+  Un tipo de fijación vacío para Mupi queda por definir; los tipos
+  desconocidos siguen bloqueando.
+- Una importación parcial solo actualiza las líneas seleccionadas. Las
+  ausencias se inactivan únicamente cuando el operador declara el archivo
+  completo y dentro de cada combinación de cadena, formato y catorcena
+  confirmada presente en el archivo. Nunca hay borrado físico.
 
 ## Comandos
 

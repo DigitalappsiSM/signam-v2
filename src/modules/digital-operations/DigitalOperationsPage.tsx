@@ -321,7 +321,7 @@ export function DigitalOperationsPage() {
         retailer: (row) => row.item.retailerLabel,
         period: (row) => row.item.periodStart,
         fixation: (row) => row.item.fixationStart,
-        mode: (row) => row.item.placementMode,
+        mode: (row) => row.item.placementMode ?? '',
         support: (row) => row.item.supportLabel,
         volume: (row) => row.item.centers,
         progress: (row) => row.progress ?? -1,
@@ -845,9 +845,8 @@ export function DigitalOperationsPage() {
                           />
                           <div className="do-campaign">
                             <span className="do-campaign__creativity">
-                              {item.creativityId ||
-                                item.creativityTitle ||
-                                'Sin creatividad'}
+                              {item.creativityId || 'Pendiente de creatividad'}
+                              {item.lineNumber && ` · Línea ${item.lineNumber}`}
                             </span>
                             {!item.active && (
                               <span className="do-badge do-badge--inactive">
@@ -879,7 +878,9 @@ export function DigitalOperationsPage() {
                       <td>
                         {item.placementMode === 'fixation'
                           ? 'Fijación'
-                          : 'Continua'}
+                          : item.placementMode === 'continuous'
+                            ? 'Continua'
+                            : 'Por definir'}
                       </td>
                       <td>{item.supportLabel}</td>
                       <td className="do-volume">
@@ -1004,7 +1005,11 @@ export function DigitalOperationsPage() {
                               </div>
                               <div>
                                 <span>Estado creatividad</span>
-                                <strong>{item.creativityStatus || '—'}</strong>
+                                <strong>
+                                  {item.creativityId
+                                    ? item.creativityStatus || '—'
+                                    : 'Pendiente de creatividad'}
+                                </strong>
                               </div>
                               <div>
                                 <span>CMS</span>
