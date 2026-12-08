@@ -1,3 +1,4 @@
+import { requireCurrentWorkspaceAccount } from '../workspaceAccess';
 import { defineSecret } from 'firebase-functions/params';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
@@ -57,6 +58,7 @@ async function rows(
 export const overview = onCall(
   { secrets: [ODOO_API_KEY], timeoutSeconds: 300, memory: '512MiB' },
   async (request) => {
+    await requireCurrentWorkspaceAccount(request);
     if (!request.auth)
       throw new HttpsError('unauthenticated', 'Debes iniciar sesión.');
     if (

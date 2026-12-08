@@ -61,3 +61,11 @@ describe('rutas del perfil Comercial', () => {
     }
   });
 });
+
+it('limita el menú KAM a Mis campañas', () => {
+  expect(
+    NAV_ROUTES.filter((route) => canAccessRoute('kam', route)).map(
+      (route) => route.path,
+    ),
+  ).toEqual(['/mis-campanas']);
+});

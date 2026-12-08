@@ -17,3 +17,4 @@ export * as quividi from './quividi';
 
 export * as odoo from './odoo';
 export * as controlCenter from './controlCenter';
+export * as kam from './kam';

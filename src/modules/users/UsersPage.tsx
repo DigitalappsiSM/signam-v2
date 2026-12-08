@@ -12,6 +12,7 @@ import {
   type ManagedUser,
 } from '@/services/users';
 import { USER_ROLES, type UserRole } from '@/domain';
+import { KamBindings } from '@/modules/kam/KamBindings';
 import './UsersPage.css';
 
 const ROLE_LABELS: Record<UserRole, string> = {
@@ -19,6 +20,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
   operator: 'Operador',
   viewer: 'Consulta',
   commercial: 'Comercial',
+  kam: 'KAM',
 };
 
 const ROLE_BADGE: Record<UserRole, string> = {
@@ -26,6 +28,7 @@ const ROLE_BADGE: Record<UserRole, string> = {
   operator: 'badge-info',
   viewer: 'badge-muted',
   commercial: 'badge-success',
+  kam: 'badge-info',
 };
 
 /** Estado de la fila de un usuario mientras se edita/guarda su rol. */
@@ -94,7 +97,8 @@ export function UsersPage() {
   const onSave = useCallback(
     async (u: ManagedUser) => {
       const row = rows[u.uid];
-      if (!row || row.selected === u.role) return;
+      if (!row || (row.selected === u.role && u.roleProvisioned !== false))
+        return;
       setRows((prev) => {
         const base = prev[u.uid];
         if (!base) return prev;
@@ -104,7 +108,11 @@ export function UsersPage() {
         await setUserRole(u.uid, row.selected);
         // Refleja el nuevo rol como rol actual de la fila.
         setUsers((prev) =>
-          prev.map((x) => (x.uid === u.uid ? { ...x, role: row.selected } : x)),
+          prev.map((x) =>
+            x.uid === u.uid
+              ? { ...x, role: row.selected, roleProvisioned: true }
+              : x,
+          ),
         );
         setRows((prev) => ({
           ...prev,
@@ -170,6 +178,7 @@ export function UsersPage() {
         }
       />
 
+      {!loading && !error && <KamBindings users={users} />}
       {error && (
         <div className="card users__error" role="alert">
           {error}
@@ -204,7 +213,9 @@ export function UsersPage() {
               {users.map((u) => {
                 const row = rows[u.uid];
                 const isSelf = user?.uid === u.uid;
-                const changed = row && row.selected !== u.role;
+                const changed =
+                  row &&
+                  (row.selected !== u.role || u.roleProvisioned === false);
                 return (
                   <tr key={u.uid}>
                     <td>
@@ -240,7 +251,9 @@ export function UsersPage() {
                     </td>
                     <td>
                       <span className={`badge ${ROLE_BADGE[u.role]}`}>
-                        {ROLE_LABELS[u.role]}
+                        {u.roleProvisioned === false
+                          ? 'Sin rol asignado'
+                          : ROLE_LABELS[u.role]}
                       </span>
                     </td>
                     <td>

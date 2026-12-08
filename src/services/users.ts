@@ -17,6 +17,7 @@ export interface ManagedUser {
   email: string;
   displayName: string;
   role: UserRole;
+  roleProvisioned?: boolean;
   disabled: boolean;
   /** Alta en Firebase Auth (epoch ms), si está disponible. */
   createdAt: number | null;

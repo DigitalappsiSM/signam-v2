@@ -1,3 +1,4 @@
+import { requireCurrentWorkspaceAccount } from '../../workspaceAccess';
 import { gunzipSync } from 'node:zlib';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
@@ -181,6 +182,7 @@ export async function buildCommercialRollupForDate(
 export const commercialRollupBuild = onCall(
   { timeoutSeconds: 540, memory: '512MiB' },
   async (request) => {
+    await requireCurrentWorkspaceAccount(request);
     const role = roleFromClaims(request.auth?.token);
     if (!request.auth || !canRebuildCommercialRollup(role)) {
       throw new HttpsError(

@@ -31,6 +31,12 @@ import { execFileSync } from 'node:child_process';
  */
 const RULES = [
   {
+    name: 'Asignación y acceso KAM',
+    code: [/^functions\/src\/kam\//, /^src\/modules\/kam\//, /^functions\/src\/workspaceAccess\.ts$/],
+    docs: ['AGENTS.md'],
+    why: 'La asignación de campañas de Ekon y el alcance del rol KAM deben estar documentados.',
+  },
+  {
     name: 'Ingestión y consumo de Quividi',
     code: [/^functions\/src\/quividi\/(?:index|history.*|ingestionPlan|exportClient|liveHistory|measurement)\.ts$/],
     docs: ['AGENTS.md', 'docs/QUIVIDI_INGESTION.md'],

@@ -1,3 +1,4 @@
+vi.mock('firebase-admin/auth', () => ({ getAuth: () => ({ getUser: async (uid: string) => ({customClaims: {role: uid}}) }) }));
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const call = vi.hoisted(() => vi.fn());
 const health = vi.hoisted(() => vi.fn());
@@ -38,7 +39,7 @@ import { isOpenStage, storeFromTicket } from './snapshot';
 import type { ControlCenterSnapshot } from './snapshot';
 
 const run = overview as unknown as (request: {
-  auth?: { token: { role?: string } };
+  auth?: { uid: string; token: { role?: string } };
 }) => Promise<ControlCenterSnapshot>;
 
 function odooFixture() {
@@ -143,7 +144,7 @@ describe('Centro de Control (callable)', () => {
 
   it('el rol comercial lee tickets abiertos y cámaras, sin datos personales', async () => {
     odooFixture();
-    const result = await run({ auth: { token: { role: 'commercial' } } });
+    const result = await run({ auth: { uid: 'commercial', token: { role: 'commercial' } } });
     expect(result.tickets).toHaveLength(1);
     expect(result.tickets?.[0]).toEqual({
       id: 10,
@@ -181,7 +182,7 @@ describe('Centro de Control (callable)', () => {
 
   it('si Odoo falla, devuelve cámaras y un aviso en lugar de romper', async () => {
     call.mockRejectedValue(new Error('down'));
-    const result = await run({ auth: { token: { role: 'viewer' } } });
+    const result = await run({ auth: { uid: 'viewer', token: { role: 'viewer' } } });
     expect(result.tickets).toBeNull();
     expect(result.cameras).toHaveLength(1);
     expect(result.warnings[0]).toContain('Odoo');
@@ -189,9 +190,9 @@ describe('Centro de Control (callable)', () => {
 
   it('cachea una lectura completa', async () => {
     odooFixture();
-    await run({ auth: { token: { role: 'admin' } } });
+    await run({ auth: { uid: 'admin', token: { role: 'admin' } } });
     const calls = call.mock.calls.length;
-    await run({ auth: { token: { role: 'admin' } } });
+    await run({ auth: { uid: 'admin', token: { role: 'admin' } } });
     expect(call.mock.calls.length).toBe(calls);
   });
 });

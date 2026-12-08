@@ -1,0 +1,35 @@
+import { httpsCallable } from 'firebase/functions';
+import { getFirebase } from './firebase';
+
+export interface KamCampaign {
+  id: string;
+  number: string;
+  client: string;
+  advertiser: string;
+  product: string;
+  retailer: string;
+  support: string;
+  creativityId: string;
+  period: string;
+  lines: {
+    lineNumber: string;
+    cancelled: boolean;
+    checks: { link: boolean; validation: boolean; cms: boolean };
+  }[];
+}
+export interface KamAdministration {
+  names: string[];
+  bindings: { uid: string; name: string; email: string }[];
+  pendingCampaigns: { retailer: string; campaign: string; reason: string }[];
+}
+async function call<T>(name: string, data: object): Promise<T> {
+  const fb = getFirebase();
+  if (!fb) throw new Error('Firebase no está configurado.');
+  return (await httpsCallable<object, T>(fb.functions, name)(data)).data;
+}
+export const getKamCampaigns = (id?: string) =>
+  call<{ campaigns: KamCampaign[] }>('kam-campaigns', id ? { id } : {});
+export const getKamAdministration = () =>
+  call<KamAdministration>('kam-administration', {});
+export const setKamBinding = (uid: string, email: string, name: string) =>
+  call('kam-bind', { uid, email, name });

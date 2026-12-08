@@ -1,3 +1,4 @@
+import { requireCurrentWorkspaceAccount } from '../../workspaceAccess';
 import { gunzipSync } from 'node:zlib';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
@@ -297,6 +298,7 @@ function fase1FigureFor(
 }
 
 export const commercialAudit = onCall(async (request) => {
+    await requireCurrentWorkspaceAccount(request);
   const role = roleFromClaims(request.auth?.token);
   if (!request.auth || !canUseCommercialIntelligence(role)) {
     throw new HttpsError(

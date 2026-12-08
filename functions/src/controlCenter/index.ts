@@ -1,5 +1,6 @@
+import { requireCurrentWorkspaceAccount } from '../workspaceAccess';
 import { defineSecret } from 'firebase-functions/params';
-import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { onCall } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import { getFirestore } from 'firebase-admin/firestore';
 import {
@@ -10,7 +11,6 @@ import {
 } from '../quividi/odooTickets';
 import type { ScreenDoc } from '../quividi/effectiveScope';
 import { buildCameraHealthOverview } from '../quividi/healthOverview';
-import { roleFromClaims } from '../quividi/access';
 import {
   CAMERA_HEALTH_ALERT_COLLECTION,
   CAMERA_HEALTH_ALERT_STATE_COLLECTION,
@@ -176,12 +176,7 @@ async function cameraStates(): Promise<{
 export const overview = onCall(
   { secrets: [ODOO_API_KEY], timeoutSeconds: 120, memory: '512MiB' },
   async (request): Promise<ControlCenterSnapshot> => {
-    if (!request.auth)
-      throw new HttpsError('unauthenticated', 'Debes iniciar sesión.');
-    // Los cuatro roles leen el Centro de Control. Un token sin claim cae en
-    // `viewer` (nunca en un rol mayor), igual que el resto de Functions.
-    roleFromClaims(request.auth.token);
-
+    await requireCurrentWorkspaceAccount(request);
     const now = new Date();
     if (cache && now.getTime() - cache.at < CACHE_MS) return cache.value;
 

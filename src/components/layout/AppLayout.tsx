@@ -14,6 +14,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
   operator: 'Operador',
   viewer: 'Consulta',
   commercial: 'Comercial',
+  kam: 'KAM',
 };
 
 /** Botón de cambio de tema claro/oscuro con icono de sol/luna. */

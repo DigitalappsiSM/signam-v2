@@ -1,3 +1,4 @@
+import { requireCurrentWorkspaceAccount } from '../workspaceAccess';
 import { getFirestore } from 'firebase-admin/firestore';
 import { defineSecret } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
@@ -206,6 +207,7 @@ async function readChedrauiHistory(
 export const chedrauiCameraHealthOverview = onCall(
   { secrets, timeoutSeconds: 540 },
   async (request) => {
+    await requireCurrentWorkspaceAccount(request);
     if (!request.auth)
       throw new HttpsError('unauthenticated', 'Debes iniciar sesión.');
     const role = roleFromClaims(request.auth.token);
@@ -282,6 +284,7 @@ export const chedrauiCameraHealthOverview = onCall(
 export const chedrauiCameraHealthCreateTicket = onCall(
   { secrets: [...secrets, odooApiKey] },
   async (request) => {
+    await requireCurrentWorkspaceAccount(request);
     if (!request.auth)
       throw new HttpsError('unauthenticated', 'Debes iniciar sesión.');
     if (!canManageQuividiTickets(roleFromClaims(request.auth.token)))

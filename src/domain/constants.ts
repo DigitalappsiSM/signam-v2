@@ -124,5 +124,6 @@ export const USER_ROLES = [
   'operator',
   'viewer',
   'commercial',
+  'kam',
 ] as const;
 export type UserRole = (typeof USER_ROLES)[number];

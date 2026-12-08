@@ -5,7 +5,7 @@ import {
   assertSucceeds,
   assertFails,
 } from '@firebase/rules-unit-testing';
-import { doc, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, getDocs, collection, setDoc, updateDoc } from 'firebase/firestore';
 
 // Solo el proyecto demo del emulador; nunca usa credenciales ni datos reales.
 const projectId = 'demo-signam-tracking';
@@ -62,6 +62,18 @@ test('seguimiento: historial vacío, migración y protección del prefijo', asyn
       setDoc(doc(ctx.firestore(), 'campaignOperationalTracking', id), data),
     );
   try {
+    await t.test('KAM y cuentas pendientes quedan fuera de las colecciones de operación', async () => {
+      await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'users', 'antigua'), { role: 'kam' }));
+      for (const [uid, claims] of [['ana', {role:'kam'}], ['bea', {role:'kam'}], ['antigua', {role:'admin'}], ['nueva', {}]]) {
+        const db = env.authenticatedContext(uid, claims).firestore();
+        await assertSucceeds(getDoc(doc(db, 'users', uid)));
+        for (const name of ['digitalPlacementRows', 'digitalOperationalItems', 'digitalOperationalTracking', 'kamBindings', 'kamNames', 'campaigns']) {
+          await assertFails(getDocs(collection(db, name)));
+          await assertFails(getDoc(doc(db, name, 'item')));
+          await assertFails(setDoc(doc(db, name, 'item'), {active:true}));
+        }
+      }
+    });
     await t.test(
       'admin y operator pueden marcar/desmarcar con historial vacío',
       async () => {

@@ -33,6 +33,8 @@ export interface AuthUser {
   displayName: string | null;
   /** Rol resuelto desde custom claims; `viewer` por defecto. */
   role: UserRole;
+  provisioned?: boolean;
+  emailVerified?: boolean;
 }
 
 export interface AuthContextValue {
@@ -56,13 +58,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     let active = true;
+    let generation = 0;
     const unsubscribe = firebase.auth.onAuthStateChanged(async (fbUser) => {
+      const current = ++generation;
       if (!active) return;
       if (!fbUser) {
         setUser(null);
         setLoading(false);
         return;
       }
+      setLoading(true);
       try {
         let token = await fbUser.getIdTokenResult();
         let role = (token.claims.role as UserRole | undefined) ?? 'viewer';
@@ -80,7 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try {
           const mirror = await getDoc(doc(firebase.db, 'users', fbUser.uid));
           const mirrorRole = mirror.exists() ? mirror.data()?.role : undefined;
-          if (isUserRole(mirrorRole) && mirrorRole !== role) {
+          if (isUserRole(mirrorRole) && mirrorRole !== token.claims.role) {
             token = await fbUser.getIdTokenResult(true);
             role = (token.claims.role as UserRole | undefined) ?? 'viewer';
           }
@@ -89,27 +94,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // actual. El peor caso es el comportamiento previo a esta reconciliación.
         }
 
-        if (!active) return;
+        if (!active || current !== generation) return;
         setUser({
           uid: fbUser.uid,
           email: fbUser.email,
           displayName: fbUser.displayName,
           role,
+          emailVerified: token.claims.email_verified === true,
+          provisioned: isUserRole(token.claims.role),
         });
       } catch (error) {
         // Falla transitoria al leer el token (red/autenticación): en lugar de
         // dejar la app colgada en "cargando" o presentar al usuario como sin
         // sesión, se degrada al rol mínimo (viewer) y se libera el estado.
         console.error('No se pudo leer el token de autenticación:', error);
-        if (!active) return;
+        if (!active || current !== generation) return;
         setUser({
           uid: fbUser.uid,
           email: fbUser.email,
           displayName: fbUser.displayName,
           role: 'viewer',
+          provisioned: false,
         });
       } finally {
-        if (active) setLoading(false);
+        if (active && current === generation) setLoading(false);
       }
     });
 
