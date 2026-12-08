@@ -1593,3 +1593,9 @@ y separada de los 12 campos oficiales. El CSV Grassfish admite Cadena como
 séptima columna. Una actualización de metadatos o de player sin valor de Cadena
 conserva el valor existente. Cambiar la etiqueta no asigna campañas ni habilita
 una red Quividi nueva. La consulta de cámaras Chedraui considera sus players.
+
+La carga histórica del 8-dic-2026 guarda Liverpool en screens.metadata.cadena
+y Chedraui en grassfishPlayers.cadena cuando el campo está vacío. Se limita
+a documentos creados hasta las 13:35:50 de México y vuelve a comprobar cada
+registro en una transacción. El workflow Cadena histórica informa el conteo
+de documentos actualizados por catálogo.

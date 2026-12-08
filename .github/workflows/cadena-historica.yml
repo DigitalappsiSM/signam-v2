@@ -1,0 +1,21 @@
+name: Completar Cadena en los catálogos históricos
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'functions/backfill-cadena.cjs'
+permissions:
+  contents: read
+jobs:
+  completar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix functions --omit=dev
+      - name: Guardar cadenas históricas en Firestore
+        run: node functions/backfill-cadena.cjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
