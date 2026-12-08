@@ -3,7 +3,7 @@ import {
   collection,
   doc,
   getDocs,
-  updateDoc,
+  runTransaction,
   writeBatch,
 } from 'firebase/firestore';
 import {
@@ -41,9 +41,37 @@ export async function saveGrassfishPlayers(
   await batch.commit();
 }
 
-export async function updatePlayerCadena(boxId: string, cadena: string) {
-  await updateDoc(doc(database(), COLLECTION, boxId), {
-    cadena: cadena.trim(),
+export async function saveGrassfishPlayer(
+  player: GrassfishPlayer,
+  isEdit: boolean,
+) {
+  const db = database();
+  const ref = doc(db, COLLECTION, player.boxId);
+  const cameras = [
+    player.camera1?.locationId,
+    player.camera2?.locationId,
+  ].filter((id) => id != null);
+  const players = cameras.length ? await listGrassfishPlayers() : [];
+  if (
+    players.some(
+      (other) =>
+        other.boxId !== player.boxId &&
+        [other.camera1?.locationId, other.camera2?.locationId].some(
+          (id) => id != null && cameras.includes(id),
+        ),
+    )
+  ) {
+    throw new Error('Uno de los Location ID ya está vinculado a otro player.');
+  }
+  await runTransaction(db, async (transaction) => {
+    const existing = await transaction.get(ref);
+    if (existing.exists() && !isEdit)
+      throw new Error(
+        'Este Box-ID ya existe. Edita ese player desde el catálogo.',
+      );
+    if (!existing.exists() && isEdit)
+      throw new Error('El player ya no está disponible.');
+    transaction.set(ref, player);
   });
 }
 

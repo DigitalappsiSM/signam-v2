@@ -60,3 +60,16 @@ it('conserva la cadena opcional del CSV sin asignarla en una carga antigua', () 
     parseGrassfishCatalog(HEADER + '\nBOX-01,Norte,,,,primary')[0],
   ).not.toHaveProperty('cadena');
 });
+
+it('vuelve a importar el XLSX exportado con claves, cámaras, cadena y nombres intactos', async () => {
+  const { write } = await import('xlsx');
+  const { exportGrassfishCatalog } = await import('./grassfish');
+  const players = parseGrassfishCatalog(
+    HEADER + ',Cadena\nBOX-01,"Entrada, Norte",00017,10,30,both,Soriana',
+  );
+  const xlsx = write(exportGrassfishCatalog(players), {
+    type: 'array',
+    bookType: 'xlsx',
+  }) as ArrayBuffer;
+  expect(parseGrassfishCatalog(xlsx)).toEqual(players);
+});
