@@ -1599,3 +1599,9 @@ y Chedraui en grassfishPlayers.cadena cuando el campo está vacío. Se limita
 a documentos creados hasta las 13:35:50 de México y vuelve a comprobar cada
 registro en una transacción. El workflow Cadena histórica informa el conteo
 de documentos actualizados por catálogo.
+
+En Grassfish, el administrador puede agregar y editar un player desde el
+catálogo. Box-ID identifica el documento y es de solo lectura en una edición.
+El catálogo exporta todos los registros en XLSX con las columnas que admite
+la carga de Grassfish. La carga reconoce XLSX y conserva la compatibilidad con
+CSV. La edición y la carga comparten la validación de los campos del player.

@@ -34,12 +34,60 @@ function camera(location: string): GrassfishCamera | null {
   return { locationId: Number(location) };
 }
 
-export function parseGrassfishCatalog(csv: string): GrassfishPlayer[] {
-  const workbook = XLSX.read(csv.replace(/^\uFEFF/, ''), {
-    type: 'string',
-    raw: true,
-    FS: ',',
-  });
+export type GrassfishPlayerFields = {
+  boxId: string;
+  name: string;
+  cadena: string;
+  storeKey: string;
+  loc1: string;
+  loc2: string;
+  mode: string;
+};
+
+export function buildGrassfishPlayer(
+  fields: GrassfishPlayerFields,
+): GrassfishPlayer {
+  const { boxId, name, cadena, storeKey, loc1, loc2, mode } = fields;
+  if (!/^[A-Z0-9_-]{1,40}$/.test(boxId) || !name || name.length > 150) {
+    throw new Error('Box-ID o nombre de player inválido.');
+  }
+  if (storeKey && !/^[A-Za-z0-9_-]{1,80}$/.test(storeKey)) {
+    throw new Error('La clave maestra de tienda es inválida.');
+  }
+  const camera1 = camera(loc1);
+  const camera2 = camera(loc2);
+  if (camera2 && !camera1) throw new Error('Captura primero la cámara 1.');
+  if (mode && mode !== 'primary' && mode !== 'both') {
+    throw new Error('Total audiencia debe ser primary o both.');
+  }
+  if (mode === 'both' && !camera2)
+    throw new Error('El modo both requiere dos cámaras.');
+  if (camera2 && camera1?.locationId === camera2.locationId) {
+    throw new Error('Location ID de Quividi duplicado.');
+  }
+  return {
+    ...(cadena ? { cadena } : {}),
+    boxId,
+    name,
+    storeKey: storeKey || null,
+    displayCount: 2,
+    camera1,
+    camera2,
+    audienceMode: mode === 'both' ? 'both' : 'primary',
+  };
+}
+
+export function parseGrassfishCatalog(
+  input: string | ArrayBuffer,
+): GrassfishPlayer[] {
+  const workbook =
+    typeof input === 'string'
+      ? XLSX.read(input.replace(/^\uFEFF/, ''), {
+          type: 'string',
+          raw: true,
+          FS: ',',
+        })
+      : XLSX.read(input, { type: 'array' });
   const sheetName = workbook.SheetNames[0];
   const sheet = sheetName ? workbook.Sheets[sheetName] : undefined;
   if (!sheet) throw new Error('El archivo está vacío.');
@@ -53,7 +101,9 @@ export function parseGrassfishCatalog(csv: string): GrassfishPlayer[] {
   if (
     !headers ||
     headers.length !== expectedHeaders.length ||
-    expectedHeaders.some((header, index) => header !== headers[index]?.trim())
+    expectedHeaders.some(
+      (header, index) => header !== String(headers[index] ?? '').trim(),
+    )
   ) {
     throw new Error(
       'El encabezado debe ser: ' +
@@ -78,44 +128,50 @@ export function parseGrassfishCatalog(csv: string): GrassfishPlayer[] {
       cadena = '',
     ] = row.map((cell) => String(cell).trim());
     try {
-      if (!/^[A-Z0-9_-]{1,40}$/.test(boxId) || !name || name.length > 150) {
-        throw new Error('Box-ID o nombre de player inválido.');
-      }
-      if (storeKey && !/^[A-Za-z0-9_-]{1,80}$/.test(storeKey)) {
-        throw new Error('La clave maestra de tienda es inválida.');
-      }
+      const player = buildGrassfishPlayer({
+        boxId,
+        name,
+        cadena,
+        storeKey,
+        loc1,
+        loc2,
+        mode,
+      });
       if (playerIds.has(boxId)) throw new Error('Box-ID de player duplicado.');
       playerIds.add(boxId);
-      const camera1 = camera(loc1);
-      const camera2 = camera(loc2);
-      if (camera2 && !camera1) throw new Error('Captura primero la cámara 1.');
-      if (mode && mode !== 'primary' && mode !== 'both') {
-        throw new Error('Total audiencia debe ser primary o both.');
-      }
-      if (mode === 'both' && !camera2) {
-        throw new Error('El modo both requiere dos cámaras.');
-      }
-      for (const point of [camera1, camera2]) {
+      for (const point of [player.camera1, player.camera2]) {
         if (!point) continue;
         if (locations.has(point.locationId)) {
           throw new Error('Location ID de Quividi duplicado.');
         }
         locations.add(point.locationId);
       }
-      return {
-        ...(headers.length > HEADERS.length && cadena ? { cadena } : {}),
-        boxId,
-        name,
-        storeKey: storeKey || null,
-        displayCount: 2,
-        camera1,
-        camera2,
-        audienceMode: mode === 'both' ? 'both' : 'primary',
-      };
+      return player;
     } catch (error) {
       throw new Error(
         `Registro ${idx + 1} (${boxId}): ${(error as Error).message}`,
       );
     }
   });
+}
+
+export function exportGrassfishCatalog(players: readonly GrassfishPlayer[]) {
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(
+    workbook,
+    XLSX.utils.aoa_to_sheet([
+      [...HEADERS, 'Cadena'],
+      ...players.map((player) => [
+        player.boxId,
+        player.name,
+        player.storeKey ?? '',
+        player.camera1?.locationId ?? '',
+        player.camera2?.locationId ?? '',
+        player.audienceMode,
+        player.cadena ?? 'Chedraui',
+      ]),
+    ]),
+    'Players',
+  );
+  return workbook;
 }

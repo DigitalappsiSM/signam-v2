@@ -1,3 +1,4 @@
+import { writeFile } from 'xlsx';
 import { useEffect, useRef, useState } from 'react';
 import { can } from '@/app/permissions';
 import { useAuth } from '@/app/providers/AuthProvider';
@@ -12,15 +13,17 @@ import {
 } from '@/components/filters';
 import {
   parseGrassfishCatalog,
+  exportGrassfishCatalog,
   type GrassfishCamera,
   type GrassfishPlayer,
 } from '@/domain/grassfish';
 import {
   listGrassfishPlayers,
   saveGrassfishPlayers,
-  updatePlayerCadena,
+  saveGrassfishPlayer,
   validateChedrauiLocations,
 } from '@/services/grassfishCatalog';
+import { GrassfishPlayerForm } from './GrassfishPlayerForm';
 import '@/modules/admira-catalog/CatalogPage.css';
 
 function CameraLocation({ camera }: { camera: GrassfishCamera | null }) {
@@ -42,10 +45,7 @@ export function GrassfishCatalogPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [editing, setEditing] = useState<{
-    boxId: string;
-    cadena: string;
-  } | null>(null);
+  const [form, setForm] = useState<GrassfishPlayer | 'new' | null>(null);
   const [search, setSearch] = useState('');
   const [cameraFilter, setCameraFilter] = useState('all');
   const fileInput = useRef<HTMLInputElement>(null);
@@ -73,7 +73,13 @@ export function GrassfishCatalogPage() {
     setError('');
     setNotice('');
     try {
-      setPending(parseGrassfishCatalog(await file.text()));
+      setPending(
+        parseGrassfishCatalog(
+          file.name.toLowerCase().endsWith('.xlsx')
+            ? await file.arrayBuffer()
+            : await file.text(),
+        ),
+      );
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -96,19 +102,18 @@ export function GrassfishCatalogPage() {
         camera ? [camera.locationId] : [],
       ),
     );
-  async function saveCadena() {
-    if (!editing?.cadena.trim()) return;
+  async function savePlayer(player: GrassfishPlayer) {
     setBusy(true);
     setError('');
     try {
-      const cadena = editing.cadena.trim();
-      await updatePlayerCadena(editing.boxId, cadena);
+      await saveGrassfishPlayer(player, form !== 'new');
       setPlayers((current) =>
-        current.map((p) => (p.boxId === editing.boxId ? { ...p, cadena } : p)),
+        [...current.filter((item) => item.boxId !== player.boxId), player].sort(
+          (a, b) => a.name.localeCompare(b.name, 'es'),
+        ),
       );
-      setEditing(null);
-    } catch {
-      setError('No se pudo guardar la cadena.');
+      setForm(null);
+      setNotice('Player guardado.');
     } finally {
       setBusy(false);
     }
@@ -198,31 +203,57 @@ export function GrassfishCatalogPage() {
     <>
       <PageHeader
         title="Catálogo Grassfish"
-        description="Consulta los players por cadena. Para asignar la cadena al importar, añade la columna Cadena al final del CSV."
+        description="Consulta los players por cadena. Para asignar la cadena al importar, añade la columna Cadena al final del archivo."
         actions={
-          canImport && (
-            <>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                disabled={busy || loading}
-                onClick={() => fileInput.current?.click()}
-              >
-                Importar catálogo
-              </button>
-              <input
-                ref={fileInput}
-                type="file"
-                hidden
-                accept=".csv,text/csv"
-                onChange={(event) => {
-                  const file = event.currentTarget.files?.[0];
-                  event.currentTarget.value = '';
-                  if (file) void prepare(file);
-                }}
-              />
-            </>
-          )
+          <>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={busy || loading || !players.length}
+              onClick={() =>
+                writeFile(
+                  exportGrassfishCatalog(players),
+                  'Catálogo Grassfish.xlsx',
+                )
+              }
+            >
+              Exportar catálogo
+            </button>
+            {canImport && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={busy || loading}
+                  onClick={() => {
+                    setNotice('');
+                    setForm('new');
+                  }}
+                >
+                  Agregar player
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={busy || loading}
+                  onClick={() => fileInput.current?.click()}
+                >
+                  Importar catálogo
+                </button>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  hidden
+                  accept=".csv,.xlsx"
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = '';
+                    if (file) void prepare(file);
+                  }}
+                />
+              </>
+            )}
+          </>
         }
       />
       {error && (
@@ -329,65 +360,14 @@ export function GrassfishCatalogPage() {
                   <th scope="col">Cámara 1</th>
                   <th scope="col">Cámara 2</th>
                   <th scope="col">Total de audiencia</th>
+                  {canImport && <th scope="col">Acciones</th>}
                 </tr>
               </thead>
               <tbody>
                 {visible.map((player) => (
                   <tr key={player.boxId}>
                     <td>{player.name}</td>
-                    <td>
-                      {editing?.boxId === player.boxId ? (
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            void saveCadena();
-                          }}
-                        >
-                          <input
-                            aria-label="Cadena"
-                            required
-                            disabled={busy}
-                            value={editing.cadena}
-                            onChange={(e) =>
-                              setEditing({
-                                boxId: player.boxId,
-                                cadena: e.target.value,
-                              })
-                            }
-                          />
-                          <button disabled={busy || !editing.cadena.trim()}>
-                            Guardar
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => setEditing(null)}
-                          >
-                            Cancelar
-                          </button>
-                        </form>
-                      ) : (
-                        <>
-                          {player.cadena ?? 'Chedraui'}{' '}
-                          {canImport && (
-                            <button
-                              type="button"
-                              className="btn btn-secondary"
-                              disabled={busy}
-                              aria-label={'Editar cadena de ' + player.name}
-                              onClick={() =>
-                                setEditing({
-                                  boxId: player.boxId,
-                                  cadena: player.cadena ?? 'Chedraui',
-                                })
-                              }
-                            >
-                              Editar
-                            </button>
-                          )}
-                        </>
-                      )}
-                    </td>
+                    <td>{player.cadena ?? 'Chedraui'}</td>
                     <td>{player.boxId}</td>
                     <td>
                       {player.storeKey ?? (
@@ -408,12 +388,36 @@ export function GrassfishCatalogPage() {
                           : 'Cámara 1'
                         : '—'}
                     </td>
+                    {canImport && (
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          disabled={busy}
+                          aria-label={'Editar ' + player.name}
+                          onClick={() => {
+                            setNotice('');
+                            setForm(player);
+                          }}
+                        >
+                          Editar
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         </>
+      )}
+      {form && canImport && (
+        <GrassfishPlayerForm
+          player={form === 'new' ? undefined : form}
+          busy={busy}
+          onSave={savePlayer}
+          onClose={() => setForm(null)}
+        />
       )}
     </>
   );
