@@ -141,3 +141,8 @@ por horas ni se recalculan horarios, pausas por permisos o metas contractuales.
 Se usan los estados actuales de Odoo, incluso en tickets reabiertos: un vencido
 abierto entra como incumplido si Odoo así lo registra. Cancelados, en curso y sin
 dato se excluyen del porcentaje de su tipo.
+
+La comprobación previa al despliegue ejecuta la misma lectura mensual de Odoo
+que el dashboard con la credencial de integración. La callable de SIGNAM verifica
+la cuenta Firebase y su rol antes de invocar esa lectura. Un fallo de lectura
+en Odoo sigue bloqueando el despliegue.
