@@ -1,5 +1,5 @@
 /** Preflight de despliegue: misma lectura que el dashboard, sin publicar datos. */
-import { overview } from '../functions/lib/odoo/index.js';
+import { readOdooOverview } from '../functions/lib/odoo/readOverview.js';
 
 if (!process.env.ODOO_API_KEY) {
   console.error('No está configurada la credencial de integración Odoo.');
@@ -12,10 +12,7 @@ const month = new Intl.DateTimeFormat('en-CA', {
 }).formatToParts(new Date());
 const value = `${month.find((part) => part.type === 'year')?.value}-${month.find((part) => part.type === 'month')?.value}`;
 try {
-  const result = await overview.run({
-    auth: { uid: 'deployment-read-check', token: { role: 'admin' } },
-    data: { month: value },
-  });
+  const result = await readOdooOverview(process.env.ODOO_API_KEY, value);
   console.log(
     `Lectura Odoo correcta: ${value}, ${result.tickets.length} tickets, ${result.warnings.length} avisos de SLA.`,
   );
