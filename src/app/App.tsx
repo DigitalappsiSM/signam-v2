@@ -107,6 +107,14 @@ export function App() {
     <AppLayout>
       <Routes>
         <Route
+          path="/campanas-kam/:campaignKey?"
+          element={
+            <RouteAccess path="/campanas-kam">
+              <KamCampaignsPage key={user.uid} />
+            </RouteAccess>
+          }
+        />
+        <Route
           path="/analisis-incidencias-odoo"
           element={
             <RouteAccess path="/analisis-incidencias-odoo">

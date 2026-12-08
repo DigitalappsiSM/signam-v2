@@ -10,7 +10,8 @@ export function KamCampaignsPage() {
   const { campaignKey } = useParams();
   const { user } = useAuth();
   const [status, setStatus] = useState('');
-  if (user?.emailVerified === false) {
+  const admin = user?.role === 'admin';
+  if (!admin && user?.emailVerified === false) {
     const verify = async () => {
       const account = getFirebase()?.auth.currentUser;
       if (!account || account.uid !== user.uid) return;
@@ -34,10 +35,18 @@ export function KamCampaignsPage() {
       </section>
     );
   }
-  return <CampaignResults key={campaignKey ?? 'list'} id={campaignKey} />;
+  return (
+    <CampaignResults
+      key={campaignKey ?? 'list'}
+      id={campaignKey}
+      admin={admin}
+    />
+  );
 }
 
-function CampaignResults({ id }: { id?: string }) {
+function CampaignResults({ id, admin }: { id?: string; admin: boolean }) {
+  const base = admin ? '/campanas-kam' : '/mis-campanas';
+  const [commercial, setCommercial] = useState<string | null>(null);
   const [campaigns, setCampaigns] = useState<KamCampaign[] | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -53,29 +62,75 @@ function CampaignResults({ id }: { id?: string }) {
       active = false;
     };
   }, [id]);
+  const commercials = [
+    ...new Set(campaigns?.flatMap((card) => card.commercials ?? [])),
+  ].sort((a, b) => a.localeCompare(b, 'es'));
+  const shown = campaigns?.filter(
+    (card) => commercial === null || card.commercials?.includes(commercial),
+  );
   return (
     <section>
       <PageHeader
-        title="Mis campañas"
-        description="Campañas digitales asignadas en Ekon."
+        title={admin ? 'Campañas KAM' : 'Mis campañas'}
+        description={
+          admin
+            ? 'Seguimiento de campañas digitales por comercial de Ekon.'
+            : 'Campañas digitales asignadas en Ekon.'
+        }
       />
       {id && (
         <p>
-          <Link to="/mis-campanas">Volver a mis campañas</Link>
+          <Link to={base}>
+            Volver a {admin ? 'Campañas KAM' : 'Mis campañas'}
+          </Link>
         </p>
+      )}
+      {admin && !id && commercials.length > 0 && (
+        <label>
+          Comercial en Ekon{' '}
+          <select
+            value={commercial === null ? 'all' : 'name:' + commercial}
+            onChange={(event) =>
+              setCommercial(
+                event.target.value === 'all'
+                  ? null
+                  : event.target.value.slice(5),
+              )
+            }
+          >
+            <option value="all">Todos los comerciales</option>
+            {commercials.map((name) => (
+              <option key={name} value={'name:' + name}>
+                {name || 'Sin comercial en Ekon'}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
       {error ? (
         <p role="alert">{error}</p>
-      ) : !campaigns ? (
+      ) : !shown ? (
         <p role="status">Cargando campañas…</p>
-      ) : campaigns.length === 0 ? (
-        <p>Aún no hay campañas asignadas a tu cuenta.</p>
+      ) : shown.length === 0 ? (
+        <p>
+          {admin
+            ? 'No hay campañas digitales para mostrar.'
+            : 'Aún no hay campañas asignadas a tu cuenta.'}
+        </p>
       ) : (
-        campaigns.map((card) => (
+        shown.map((card) => (
           <article className="card" key={card.id}>
             <h2>
               {card.advertiser || card.client} · {card.number}
             </h2>
+            {admin && (
+              <p>
+                Comercial ·{' '}
+                {card.commercials
+                  ?.map((name) => name || 'Sin comercial en Ekon')
+                  .join(', ')}
+              </p>
+            )}
             <p>
               Cliente · {card.client || 'Sin dato'}
               <br />
@@ -128,7 +183,7 @@ function CampaignResults({ id }: { id?: string }) {
                   de {card.lines.filter((line) => !line.cancelled).length}{' '}
                   líneas activas
                 </p>
-                <Link to={'/mis-campanas/' + card.id}>Ver seguimiento</Link>
+                <Link to={base + '/' + card.id}>Ver seguimiento</Link>
               </>
             )}
           </article>

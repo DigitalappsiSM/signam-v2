@@ -140,17 +140,8 @@ export const bind = onCall(async (request) => {
   return { ok: true };
 });
 
-export const campaigns = onCall(async (request) => {
+async function rowsForKam(request: CallableRequest): Promise<Placement[]> {
   const auth = requireRole(request, 'kam');
-  const id: unknown = request.data?.id;
-  if (
-    id !== undefined &&
-    (typeof id !== 'string' || !/^[a-f0-9]{64}$/.test(id))
-  )
-    throw new HttpsError(
-      'invalid-argument',
-      'Identificador de campaña inválido.',
-    );
   const db = getFirestore();
   const [binding, current] = await Promise.all([
     db.collection('kamBindings').doc(auth.uid).get(),
@@ -169,10 +160,24 @@ export const campaigns = onCall(async (request) => {
       'permission-denied',
       'La cuenta necesita un correo verificado.',
     );
-  let rows: Placement[] = [];
-  if (binding.exists && binding.get('email') === email) {
-    rows = ownedPlacements(await placements(), binding.get('nameKey'));
-  }
+  if (!binding.exists || binding.get('email') !== email) return [];
+  return ownedPlacements(await placements(), binding.get('nameKey'));
+}
+
+export const campaigns = onCall(async (request) => {
+  const admin = request.auth?.token.role === 'admin';
+  if (admin) await requireCurrentWorkspaceAccount(request);
+  const id: unknown = request.data?.id;
+  if (
+    id !== undefined &&
+    (typeof id !== 'string' || !/^[a-f0-9]{64}$/.test(id))
+  )
+    throw new HttpsError(
+      'invalid-argument',
+      'Identificador de campaña inválido.',
+    );
+  const db = getFirestore();
+  const rows = admin ? await placements() : await rowsForKam(request);
   const numbers = [...new Set(rows.map((row) => row.campaignNumber))];
   const items: DigitalItem[] = [];
   const allowedIds = new Set(rows.map((row) => row.id));
@@ -203,7 +208,7 @@ export const campaigns = onCall(async (request) => {
     for (const doc of docs)
       if (doc.exists) tracking.set(doc.id, doc.data() as Tracking);
   }
-  const cards = groupCampaigns(rows, items, tracking);
+  const cards = groupCampaigns(rows, items, tracking, admin);
   if (id !== undefined) {
     const card = cards.find((entry) => entry.id === id);
     if (!card)

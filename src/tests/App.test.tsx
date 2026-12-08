@@ -100,7 +100,7 @@ describe('App — con sesión activa', () => {
     expect(
       nav.queryByRole('link', { name: /Exportación CSV/i }),
     ).not.toBeInTheDocument();
-    expect(nav.getByRole('link', { name: /Campañas/i })).toBeInTheDocument();
+    expect(nav.getByRole('link', { name: /^Campañas$/i })).toBeInTheDocument();
   });
 
   it('muestra 404 en rutas desconocidas', () => {
@@ -175,7 +175,7 @@ describe('App — con sesión activa', () => {
     expect(
       nav.getByRole('link', { name: /Seguimiento operativo/i }),
     ).toBeInTheDocument();
-    expect(nav.getByRole('link', { name: /Campañas/i })).toBeInTheDocument();
+    expect(nav.getByRole('link', { name: /^Campañas$/i })).toBeInTheDocument();
     expect(
       nav.getByRole('link', { name: /Inteligencia Comercial/i }),
     ).toBeInTheDocument();
