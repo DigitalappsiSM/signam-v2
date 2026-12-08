@@ -117,6 +117,7 @@ describe('buildCatalogWorkbook', () => {
       MEASUREMENT_POINT_EXPORT_HEADER,
       QUIVIDI_EXPORT_HEADER_2,
       MEASUREMENT_POINT_EXPORT_HEADER_2,
+      'Cadena',
     ]);
   });
 
@@ -129,7 +130,7 @@ describe('buildCatalogWorkbook', () => {
     );
     const sheet = wb.getWorksheet(EXPORT_SHEET_NAME)!;
     const values = (sheet.getRow(1).values as (string | undefined)[]).slice(1);
-    expect(values).toEqual([...ADMIRA_CATALOG_HEADERS]);
+    expect(values).toEqual([...ADMIRA_CATALOG_HEADERS, 'Cadena']);
   });
 
   it('no escribe metadata SIGNAM (active/version/autores) en la hoja', async () => {
@@ -182,6 +183,9 @@ describe('buildCatalogWorkbook', () => {
     expect(analysis.missing).toEqual([]);
     expect(analysis.extra).toEqual([]);
     expect(analysis.rows).toHaveLength(1);
+    expect(analysis.rows[0]?.cadena).toBe(
+      sample.metadata.cadena ?? 'Liverpool',
+    );
     expect(analysis.rows[0]?.original.Modelo).toBe('CRIUS');
     expect(analysis.mappingColumn).toBe(MAPPING_EXPORT_HEADER);
     expect(analysis.rows[0]?.calendarSupport).toBe('VIDEO WALL CRIUS');
@@ -252,12 +256,14 @@ describe('FIELD_GUIDE', () => {
       MEASUREMENT_POINT_EXPORT_HEADER,
       QUIVIDI_EXPORT_HEADER_2,
       MEASUREMENT_POINT_EXPORT_HEADER_2,
+      'Cadena',
     ]);
   });
 
   it('marca los mapeos como opcionales y los oficiales como obligatorios', () => {
     for (const field of FIELD_GUIDE) {
       const optional =
+        field.header === 'Cadena' ||
         field.header === MAPPING_EXPORT_HEADER ||
         field.header === QUIVIDI_EXPORT_HEADER ||
         field.header === QUIVIDI_EXPORT_HEADER_2 ||

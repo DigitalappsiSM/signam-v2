@@ -80,6 +80,7 @@ function parsedLocationId(text: string): number | null {
 export function ScreenForm({
   title,
   initial,
+  initialCadena = 'Liverpool',
   initialCalendarSupport = '',
   initialQuividiCameraName = '',
   initialQuividiLocationId = null,
@@ -93,6 +94,7 @@ export function ScreenForm({
 }: {
   title: string;
   initial?: AdmiraScreenOriginal;
+  initialCadena?: string;
   initialCalendarSupport?: string;
   initialQuividiCameraName?: string;
   initialQuividiLocationId?: number | null;
@@ -110,12 +112,14 @@ export function ScreenForm({
     quividiLocationId2: number | null,
     measurementPointCode: string,
     measurementPointCode2: string,
+    cadena: string,
   ) => void;
   onCancel: () => void;
 }) {
   const [values, setValues] = useState<AdmiraScreenOriginal>(
     initial ?? emptyOriginal(),
   );
+  const [cadena, setCadena] = useState(initialCadena);
   const [calendarSupport, setCalendarSupport] = useState(
     initialCalendarSupport,
   );
@@ -249,6 +253,7 @@ export function ScreenForm({
       resolved2.id,
       measurementPointCode.trim(),
       measurementPointCode2.trim(),
+      cadena.trim(),
     );
   }
 
@@ -344,6 +349,16 @@ export function ScreenForm({
           ))}
         </div>
 
+        <label className="screen-form__field">
+          <span>Cadena</span>
+          <input
+            required
+            value={cadena}
+            pattern=".*\S.*"
+            disabled={busy}
+            onChange={(e) => setCadena(e.target.value)}
+          />
+        </label>
         <label className="screen-form__field screen-form__meta-field">
           <span>NORMALIZACIÓN LIVERPOOL (mapeo al calendario)</span>
           <input

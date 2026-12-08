@@ -12,6 +12,7 @@ describe('Salud de cámaras Chedraui OUT', () => {
           camera2: { locationId: 2 },
         },
         { boxId: 'BOX-B', name: 'Tienda B', camera1: { locationId: 3 } },
+        { boxId: 'BOX-S', name:'Otro retailer', cadena:'Soriana', camera1: { locationId: 4 } },
         { boxId: 'BOX-C', name: 'Tienda C' },
       ],
       [{ id: 1, last_seen: '2026-11-20T14:00:00Z' }, { id: 2 }, { id: 4 }],

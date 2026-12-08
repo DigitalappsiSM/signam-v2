@@ -77,6 +77,7 @@ export function filterScreens(
       const haystack = normalize(
         [
           ...Object.values(screen.original),
+          screen.metadata.cadena ?? 'Liverpool',
           screen.metadata.calendarSupport,
           screen.metadata.quividiCameraName ?? '',
           screen.metadata.quividiLocationId == null

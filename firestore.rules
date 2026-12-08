@@ -125,8 +125,9 @@ service cloud.firestore {
     }
     function validGrassfishPlayer(data, boxId) {
       return data.keys().hasOnly([
-          'boxId', 'name', 'storeKey', 'displayCount', 'camera1', 'camera2', 'audienceMode'
+          'boxId', 'name', 'storeKey', 'displayCount', 'camera1', 'camera2', 'audienceMode', 'cadena'
         ])
+        && data.get('cadena','Chedraui') is string
         && data.boxId == boxId && boxId.matches('^[A-Z0-9_-]{1,40}$')
         && data.name is string && data.name.size() > 0 && data.name.size() <= 150
         && (data.storeKey == null
