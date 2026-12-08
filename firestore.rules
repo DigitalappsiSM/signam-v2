@@ -10,34 +10,29 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isSignedIn() {
-      return request.auth != null;
+    function hasWorkspaceRole() {
+      return request.auth != null && request.auth.token.get('role', '') in ['admin', 'operator', 'viewer', 'commercial']
+        && (!exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') != 'kam');
     }
 
     // Admin resuelto desde el custom claim del token (fuente de verdad del rol).
     function isAdmin() {
-      return isSignedIn() && request.auth.token.get('role', '') == 'admin';
+      return hasWorkspaceRole() && request.auth.token.get('role', '') == 'admin';
     }
     function isOperator() {
-      return isSignedIn() && request.auth.token.get('role', '') == 'operator';
+      return hasWorkspaceRole() && request.auth.token.get('role', '') == 'operator';
     }
     function isCommercial() {
-      return isSignedIn() && request.auth.token.get('role', '') == 'commercial';
+      return hasWorkspaceRole() && request.auth.token.get('role', '') == 'commercial';
     }
     function canWriteWorkspace() {
-      return isSignedIn() && !isCommercial();
+      return hasWorkspaceRole() && !isCommercial();
     }
     function canReadBackoffice() {
-      return isSignedIn() && !isCommercial();
+      return hasWorkspaceRole() && !isCommercial();
     }
-    // FASE ACTUAL (pre-lanzamiento): homologada al resto de roles históricos —
-    // cualquier usuario no comercial autenticado
-    // puede operar la importación Digital, igual que Liverpool y Ekon. Esto
-    // evita depender de que el custom claim de rol ya esté provisionado en el
-    // token. Antes de liberar al equipo se restringirá a admin/operator
-    // restaurando `isAdmin() || isOperator()` (ver digitalOperations.import en
-    // permissions.ts). Las validaciones estructurales de cada colección se
-    // conservan.
+    // Importación Digital para los roles internos explícitos con escritura.
     function canOperateDigital() { return canWriteWorkspace(); }
     function validDigitalLifecycle(data) {
       return data.lifecycleStatus in ['active', 'cancelled']
@@ -70,7 +65,7 @@ service cloud.firestore {
       allow delete: if false;
     }
     match /digitalOperationalItems/{itemId} {
-      allow read: if isSignedIn();
+      allow read: if hasWorkspaceRole();
       allow create: if canOperateDigital() && request.resource.data.source == 'ekon-campaign-tracking';
       allow update: if canOperateDigital()
         && request.resource.data.operationalKey == resource.data.operationalKey
@@ -78,7 +73,7 @@ service cloud.firestore {
       allow delete: if false;
     }
     match /digitalOperationalTracking/{itemId} {
-      allow read: if isSignedIn();
+      allow read: if hasWorkspaceRole();
       allow create: if canOperateDigital() && request.resource.data.operationalItemId == itemId
         && validDigitalLifecycle(request.resource.data);
       allow update: if canOperateDigital()
@@ -99,7 +94,7 @@ service cloud.firestore {
 
     // --- Preparado para el control por rol (aún no aplicado en esta fase) ---
     function userRole() {
-      return isSignedIn() &&
+      return hasWorkspaceRole() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid))
         ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
         : '';
@@ -111,7 +106,7 @@ service cloud.firestore {
     // cliente no escribe aquí: cada quien lee su propio perfil y un admin puede
     // leer todos para la pantalla de administración.
     match /users/{uid} {
-      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == uid);
       allow write: if false;
     }
 
@@ -120,7 +115,7 @@ service cloud.firestore {
     // registros de prueba o cargados por error; no debe usarse con pantallas ya
     // referenciadas por exportaciones. Antes de liberar, se restringirá a admin.
     match /screens/{screenId} {
-      allow read: if isSignedIn();
+      allow read: if hasWorkspaceRole();
       allow create, update, delete: if canWriteWorkspace();
     }
 
@@ -154,7 +149,7 @@ service cloud.firestore {
     // ficha por número de tienda; el catálogo y el panel la leen. No se borra:
     // una tienda cerrada se marca `status = 'inactive'`.
     match /storeDirectory/{storeNumber} {
-      allow read: if isSignedIn();
+      allow read: if hasWorkspaceRole();
       allow create, update: if canWriteWorkspace()
         && request.resource.data.storeNumber == storeNumber
         // Id canónico: sin ceros a la izquierda (`0078` y `78` son la misma).
@@ -199,7 +194,7 @@ service cloud.firestore {
 
     // Campañas importadas del calendario Liverpool.
     match /campaigns/{campaignId} {
-      allow read: if isSignedIn();
+      allow read: if hasWorkspaceRole();
       // Campañas manuales (`origin == 'manual'`: samplings o campañas de
       // proveedor que Liverpool no sube): solo admin/operator las crean, y una
       // campaña de Liverpool no puede convertirse en manual por actualización.
@@ -244,7 +239,7 @@ service cloud.firestore {
     // Ekon puede repetirse en varias campañas (muchos-a-uno), pero editar un
     // flight no modifica a los demás.
     match /campaignEkonLinks/{campaignId} {
-      allow read: if isSignedIn();
+      allow read: if hasWorkspaceRole();
       allow create, update, delete: if canWriteWorkspace();
     }
 
@@ -301,7 +296,7 @@ service cloud.firestore {
       return !('campaignId' in data) || data.campaignId is string;
     }
     match /campaignOperationalTracking/{campaignId} {
-      allow read: if isSignedIn();
+      allow read: if hasWorkspaceRole();
       allow create: if canWriteTracking()
         && request.resource.data.campaignNameKey is string
         && request.resource.data.classification in ['institutional', 'provider']
@@ -335,7 +330,7 @@ service cloud.firestore {
         && data.updatedAt is int;
     }
     match /campaignSupportOverrides/{campaignId} {
-      allow read: if isSignedIn();
+      allow read: if hasWorkspaceRole();
       allow create: if canWriteTracking()
         && request.resource.data.campaignId == campaignId
         && validSupportOverride(request.resource.data);
@@ -355,7 +350,7 @@ service cloud.firestore {
     // FASE ACTUAL (pre-lanzamiento): cualquier usuario autenticado puede leer y
     // escribir, como el resto de colecciones de trabajo. El control por ROL
     // (ekon.import a admin/operator, ver permissions.ts) se aplicará antes de
-    // liberar, sustituyendo `isSignedIn()` por la comprobación de rol. Estas
+    // liberar, sustituyendo `hasWorkspaceRole()` por la comprobación de rol. Estas
     // colecciones NUNCA modifican `campaigns`, el catálogo ni el seguimiento.
 
     // Lotes de importación Ekon (metadatos: nombre, hash, periodos, totales).

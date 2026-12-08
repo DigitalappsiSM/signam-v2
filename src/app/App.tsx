@@ -1,6 +1,8 @@
+import { getFirebase } from '@/services/firebase';
 import { OdooIncidentsPage } from '@/modules/odoo-incidents/OdooIncidentsPage';
 import { Navigate, Routes, Route } from 'react-router-dom';
 import type { ReactNode } from 'react';
+import { KamCampaignsPage } from '@/modules/kam/KamCampaignsPage';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { StatusScreen } from '@/components/StatusScreen';
 import { useAuth } from '@/app/providers/AuthProvider';
@@ -73,6 +75,32 @@ export function App() {
 
   if (!user) {
     return <LoginPage />;
+  }
+
+  if (user.provisioned === false) {
+    return (
+      <StatusScreen title="Cuenta pendiente de asignación">
+        Solicita a tu administrador que asigne un rol a tu correo y vuelve a
+        iniciar sesión.{' '}
+        <button onClick={() => void getFirebase()?.auth.signOut()}>
+          Cerrar sesión
+        </button>
+      </StatusScreen>
+    );
+  }
+
+  if (user.role === 'kam') {
+    return (
+      <AppLayout>
+        <Routes>
+          <Route
+            path="/mis-campanas/:campaignKey?"
+            element={<KamCampaignsPage key={user.uid} />}
+          />
+          <Route path="*" element={<Navigate to="/mis-campanas" replace />} />
+        </Routes>
+      </AppLayout>
+    );
   }
 
   return (

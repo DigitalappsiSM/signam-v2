@@ -1,3 +1,4 @@
+import { requireCurrentWorkspaceAccount } from '../workspaceAccess';
 import { Buffer } from 'node:buffer';
 import { gunzipSync } from 'node:zlib';
 import { getFunctions } from 'firebase-admin/functions';
@@ -232,6 +233,7 @@ async function archiveNetworkTopology(
 export const historyStart = onCall({
   secrets: [USERNAME, TOKEN], timeoutSeconds: 540, memory: '512MiB',
 }, async (request) => {
+    await requireCurrentWorkspaceAccount(request);
   if (!request.auth || roleFromClaims(request.auth.token) !== 'admin') {
     throw new HttpsError('permission-denied', 'Solo admin puede iniciar la carga histórica.');
   }
@@ -280,6 +282,7 @@ export const historyStart = onCall({
 });
 
 export const historyOverview = onCall(async (request) => {
+    await requireCurrentWorkspaceAccount(request);
   if (!request.auth || roleFromClaims(request.auth.token) !== 'admin') {
     throw new HttpsError('permission-denied', 'Solo admin consulta el histórico.');
   }
@@ -359,6 +362,7 @@ async function historicalPartitionRows(doc: QueryDocumentSnapshot): Promise<Reco
  * No consulta VidiCenter, por lo que filtrar/exportar aquí no aumenta el consumo de API Quividi.
  */
 export const historyExplore = onCall({ timeoutSeconds: 540, memory: '1GiB' }, async (request) => {
+    await requireCurrentWorkspaceAccount(request);
   if (!request.auth || roleFromClaims(request.auth.token) !== 'admin') {
     throw new HttpsError('permission-denied', 'Solo admin puede explorar el histórico Quividi.');
   }
@@ -468,6 +472,7 @@ export const historyExplore = onCall({ timeoutSeconds: 540, memory: '1GiB' }, as
 
 /** Manual, dated evidence for old location → store assignments. */
 export const historyAssignBinding = onCall({ timeoutSeconds: 540 }, async (request) => {
+    await requireCurrentWorkspaceAccount(request);
   if (!request.auth || roleFromClaims(request.auth.token) !== 'admin') {
     throw new HttpsError('permission-denied', 'Solo admin concilia el histórico.');
   }

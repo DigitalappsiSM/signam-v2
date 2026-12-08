@@ -31,13 +31,13 @@ describe('roleFromClaims', () => {
     expect(roleFromClaims({ role: 'commercial' })).toBe('commercial');
   });
 
-  it('nunca asume un rol mayor: sin claim o con basura cae en viewer', () => {
-    expect(roleFromClaims(undefined)).toBe('viewer');
-    expect(roleFromClaims({})).toBe('viewer');
-    expect(roleFromClaims({ role: 'superadmin' })).toBe('viewer');
-    expect(roleFromClaims({ role: 'ADMIN' })).toBe('viewer');
-    expect(roleFromClaims({ role: 42 })).toBe('viewer');
-    expect(roleFromClaims({ role: null })).toBe('viewer');
+  it('nunca asume un rol mayor: sin claim o con basura queda sin acceso', () => {
+    expect(roleFromClaims(undefined)).toBe('unassigned');
+    expect(roleFromClaims({})).toBe('unassigned');
+    expect(roleFromClaims({ role: 'superadmin' })).toBe('unassigned');
+    expect(roleFromClaims({ role: 'ADMIN' })).toBe('unassigned');
+    expect(roleFromClaims({ role: 42 })).toBe('unassigned');
+    expect(roleFromClaims({ role: null })).toBe('unassigned');
   });
 });
 
@@ -59,8 +59,8 @@ describe('canReportQuividi', () => {
     expect(canReportQuividi('commercial')).toBe(true);
   });
 
-  it('un token sin claim aprovisionado conserva el acceso', () => {
-    expect(canReportQuividi(roleFromClaims(undefined))).toBe(true);
+  it('un token sin claim aprovisionado queda sin acceso', () => {
+    expect(canReportQuividi(roleFromClaims(undefined))).toBe(false);
   });
 
   it('declara explícitamente los roles con la capacidad', () => {

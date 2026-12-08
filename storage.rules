@@ -17,19 +17,17 @@ service firebase.storage {
       return isSignedIn() ? request.auth.token.get('role', '') : '';
     }
 
-    function isCommercial() {
-      return role() == 'commercial';
-    }
-
     // Los roles históricos conservan el acceso de pre-lanzamiento. Comercial no
     // lee ni escribe Storage: su única descarga permitida (Quividi) se genera en
     // cliente desde una callable protegida por rol.
     function canRead() {
-      return isSignedIn() && !isCommercial();
+      return role() in ['admin', 'operator', 'viewer']
+        && (!firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+          || firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.get('role', '') != 'kam');
     }
 
     function canWriteImports() {
-      return isSignedIn() && !isCommercial();
+      return canRead();
     }
 
     // Archivos originales de importación (se conservan tal cual).

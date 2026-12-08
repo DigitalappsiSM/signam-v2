@@ -1,3 +1,4 @@
+import { requireCurrentWorkspaceAccount } from '../workspaceAccess';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
@@ -18,7 +19,7 @@ import { recordAuditEvent } from '../audit/recordAuditEvent';
  */
 
 /** Roles válidos. Espejo de `USER_ROLES` en `src/domain/constants.ts`. */
-const ROLES = ['admin', 'operator', 'viewer', 'commercial'] as const;
+const ROLES = ['admin', 'operator', 'viewer', 'commercial', 'kam'] as const;
 type Role = (typeof ROLES)[number];
 
 function isRole(value: unknown): value is Role {
@@ -51,6 +52,7 @@ export interface ManagedUser {
   email: string;
   displayName: string;
   role: Role;
+  roleProvisioned?: boolean;
   disabled: boolean;
   /** Alta en Firebase Auth (epoch ms), si está disponible. */
   createdAt: number | null;
@@ -61,6 +63,7 @@ export interface ManagedUser {
  * custom claims. Solo para administradores.
  */
 export const listUsers = onCall(async (request): Promise<{ users: ManagedUser[] }> => {
+    await requireCurrentWorkspaceAccount(request);
   assertAdmin(request);
 
   const users: ManagedUser[] = [];
@@ -73,6 +76,7 @@ export const listUsers = onCall(async (request): Promise<{ users: ManagedUser[] 
         email: u.email ?? '',
         displayName: u.displayName ?? '',
         role: roleFromClaims(u.customClaims),
+        roleProvisioned: isRole(u.customClaims?.role),
         disabled: u.disabled,
         createdAt: u.metadata.creationTime
           ? new Date(u.metadata.creationTime).getTime()
@@ -105,6 +109,7 @@ export interface SetUserRoleData {
  * el único admin se degrade y nadie pueda volver a asignar roles).
  */
 export const setUserRole = onCall(async (request): Promise<{ ok: true; role: Role }> => {
+    await requireCurrentWorkspaceAccount(request);
   const actor = assertAdmin(request);
 
   const data = request.data as Partial<SetUserRoleData> | undefined;
@@ -133,7 +138,7 @@ export const setUserRole = onCall(async (request): Promise<{ ok: true; role: Rol
       throw new HttpsError('not-found', 'El usuario no existe.');
     });
 
-  const claimRole = roleFromClaims(target.customClaims);
+  const claimRole = target.customClaims?.role ?? null;
   const userDoc = getFirestore().collection('users').doc(uid);
   const mirrorSnap = await userDoc.get();
   const mirrorRole = mirrorSnap.exists

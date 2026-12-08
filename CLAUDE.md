@@ -320,3 +320,7 @@ campaign writes, status changes and Ekon edits invalidate coverage. Failed cover
 retryable and is not interpreted as no coverage. The server batches campaign/link reads,
 shares catalog indices and pending Ekon reads, and limits processing to eight concurrent
 campaigns. See the **Vista de Campañas** rule in `AGENTS.md`.
+
+El rol KAM consulta sus campañas de Importación Digital en Mis campañas.
+La asignación se administra por correo verificado y Comercial de Ekon.
+Ver la sección Mis campañas y rol KAM de AGENTS.md para las reglas de acceso.

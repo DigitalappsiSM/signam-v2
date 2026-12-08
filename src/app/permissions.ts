@@ -135,6 +135,7 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     'quividi.commercial',
     'digitalOperations.read',
   ],
+  kam: [],
   commercial: [
     'tracking.read',
     'quividi.report',

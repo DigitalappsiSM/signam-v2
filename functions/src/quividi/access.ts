@@ -12,7 +12,7 @@
  */
 
 /** Roles válidos. Espejo de `USER_ROLES` en `src/domain/constants.ts`. */
-const ROLES = ['admin', 'operator', 'viewer', 'commercial'] as const;
+const ROLES = ['admin', 'operator', 'viewer', 'commercial', 'kam'] as const;
 
 export type Role = (typeof ROLES)[number];
 
@@ -30,23 +30,17 @@ function isRole(value: unknown): value is Role {
   );
 }
 
-/**
- * Rol del token, con `viewer` por defecto.
- *
- * Mismo criterio que `AuthProvider` y que las Functions de usuarios: un token
- * sin el custom claim aprovisionado se trata como `viewer`, nunca se asume un
- * rol mayor.
- */
+/** Los tokens sin un rol explícito quedan fuera del espacio de trabajo. */
 export function roleFromClaims(
   claims: Record<string, unknown> | undefined,
-): Role {
+): Role | 'unassigned' {
   const role = claims?.role;
-  return isRole(role) ? role : 'viewer';
+  return isRole(role) ? role : 'unassigned';
 }
 
 /** Indica si un rol puede consultar el reporte de audiencia. */
-export function canReportQuividi(role: Role): boolean {
-  return QUIVIDI_REPORT_ROLES.includes(role);
+export function canReportQuividi(role: Role | 'unassigned'): boolean {
+  return QUIVIDI_REPORT_ROLES.includes(role as Role);
 }
 
 /** Capacidades operativas Quividi ajenas al informe comercial por campaña. */
@@ -56,14 +50,14 @@ export const QUIVIDI_OPERATIONS_ROLES: readonly Role[] = [
   'viewer',
 ];
 
-export function canUseQuividiOperations(role: Role): boolean {
-  return QUIVIDI_OPERATIONS_ROLES.includes(role);
+export function canUseQuividiOperations(role: Role | 'unassigned'): boolean {
+  return QUIVIDI_OPERATIONS_ROLES.includes(role as Role);
 }
 
 export const QUIVIDI_TICKET_ROLES: readonly Role[] = ['admin', 'operator'];
 
-export function canManageQuividiTickets(role: Role): boolean {
-  return QUIVIDI_TICKET_ROLES.includes(role);
+export function canManageQuividiTickets(role: Role | 'unassigned'): boolean {
+  return QUIVIDI_TICKET_ROLES.includes(role as Role);
 }
 
 export const QUIVIDI_HEALTH_REFRESH_ROLES: readonly Role[] = [
@@ -71,8 +65,8 @@ export const QUIVIDI_HEALTH_REFRESH_ROLES: readonly Role[] = [
   'operator',
 ];
 
-export function canRefreshQuividiHealth(role: Role): boolean {
-  return QUIVIDI_HEALTH_REFRESH_ROLES.includes(role);
+export function canRefreshQuividiHealth(role: Role | 'unassigned'): boolean {
+  return QUIVIDI_HEALTH_REFRESH_ROLES.includes(role as Role);
 }
 
 /**
@@ -83,8 +77,8 @@ export function canRefreshQuividiHealth(role: Role): boolean {
 export const QUIVIDI_FORCE_REFRESH_ROLES: readonly Role[] = ['admin'];
 
 /** Indica si un rol puede ejecutar operaciones masivas contra VidiCenter. */
-export function canForceRefreshQuividi(role: Role): boolean {
-  return QUIVIDI_FORCE_REFRESH_ROLES.includes(role);
+export function canForceRefreshQuividi(role: Role | 'unassigned'): boolean {
+  return QUIVIDI_FORCE_REFRESH_ROLES.includes(role as Role);
 }
 
 /**
@@ -101,8 +95,8 @@ export const QUIVIDI_REPORT_REFRESH_ROLES: readonly Role[] = [
 ];
 
 /** Indica si un rol puede actualizar el informe de campaña sin caché. */
-export function canRefreshQuividiReport(role: Role): boolean {
-  return QUIVIDI_REPORT_REFRESH_ROLES.includes(role);
+export function canRefreshQuividiReport(role: Role | 'unassigned'): boolean {
+  return QUIVIDI_REPORT_REFRESH_ROLES.includes(role as Role);
 }
 
 /**
@@ -117,8 +111,8 @@ export const QUIVIDI_COMMERCIAL_ROLES: readonly Role[] = [
   'commercial',
 ];
 
-export function canUseCommercialIntelligence(role: Role): boolean {
-  return QUIVIDI_COMMERCIAL_ROLES.includes(role);
+export function canUseCommercialIntelligence(role: Role | 'unassigned'): boolean {
+  return QUIVIDI_COMMERCIAL_ROLES.includes(role as Role);
 }
 
 /**
@@ -133,8 +127,8 @@ export const QUIVIDI_COMMERCIAL_GENERATE_ROLES: readonly Role[] = [
   'commercial',
 ];
 
-export function canGenerateCommercialProposal(role: Role): boolean {
-  return QUIVIDI_COMMERCIAL_GENERATE_ROLES.includes(role);
+export function canGenerateCommercialProposal(role: Role | 'unassigned'): boolean {
+  return QUIVIDI_COMMERCIAL_GENERATE_ROLES.includes(role as Role);
 }
 
 /**
@@ -148,6 +142,6 @@ export const QUIVIDI_COMMERCIAL_REBUILD_ROLES: readonly Role[] = [
   'operator',
 ];
 
-export function canRebuildCommercialRollup(role: Role): boolean {
-  return QUIVIDI_COMMERCIAL_REBUILD_ROLES.includes(role);
+export function canRebuildCommercialRollup(role: Role | 'unassigned'): boolean {
+  return QUIVIDI_COMMERCIAL_REBUILD_ROLES.includes(role as Role);
 }

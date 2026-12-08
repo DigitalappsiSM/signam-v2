@@ -1,3 +1,4 @@
+import { requireCurrentWorkspaceAccount } from '../workspaceAccess';
 export { chedrauiCameraHealthCreateTicket, chedrauiCameraHealthDaily, chedrauiCameraHealthOverview, chedrauiCameraTickets } from './chedrauiCameraHealth';
 import { loadCampaignAvailability, type CampaignAvailabilityItem } from './campaignAvailability';
 import { Buffer } from 'node:buffer';
@@ -957,6 +958,7 @@ export const locationLookup = onCall(
       lastSeen: string | null;
     };
   }> => {
+    await requireCurrentWorkspaceAccount(request);
     requireQuividiOperationalAccess(request);
     const rawId = (request.data as { locationId?: unknown } | undefined)
       ?.locationId;
@@ -999,6 +1001,7 @@ export const validateChedrauiLocations = onCall(
     memory: '256MiB',
   },
   async (request): Promise<{ missingLocationIds: number[] }> => {
+    await requireCurrentWorkspaceAccount(request);
     if (!request.auth) {
       throw new HttpsError('unauthenticated', 'Debes iniciar sesión.');
     }
@@ -1040,6 +1043,7 @@ export const validateChedrauiLocations = onCall(
 
 export const cameraHealthOverview = onCall(
   async (request): Promise<CameraHealthOverviewResponse> => {
+    await requireCurrentWorkspaceAccount(request);
     const auth = requireQuividiOperationalAccess(request);
     const canCreateTickets = canManageQuividiTickets(roleFromClaims(auth.token));
     const db = getFirestore();
@@ -1145,6 +1149,7 @@ export const cameraHealthRefresh = onCall(
     ticketSync: { created: number; recovered: number; errors: number };
     completedAt: number;
   }> => {
+    await requireCurrentWorkspaceAccount(request);
     const auth = requireQuividiHealthRefreshAccess(request);
     const now = Date.now();
     const actor: CameraHealthRefreshActor = {
@@ -1219,6 +1224,7 @@ export const createCameraHealthTicket = onCall(
     memory: '256MiB',
   },
   async (request): Promise<{ ticketId: number }> => {
+    await requireCurrentWorkspaceAccount(request);
     requireQuividiTicketAccess(request);
     const rawId = (request.data as { locationId?: unknown } | undefined)
       ?.locationId;
@@ -1308,6 +1314,7 @@ export const campaignReport = onCall(
     memory: '512MiB',
   },
   async (request): Promise<{ report: CampaignReport; cached: boolean }> => {
+    await requireCurrentWorkspaceAccount(request);
     const auth = requireQuividiAccess(request);
     const data = request.data as
       | { campaignId?: unknown; forceRefresh?: unknown }
@@ -1424,6 +1431,7 @@ export const campaignReport = onCall(
 
 export const campaignAvailability = onCall(
   async (request): Promise<{ items: CampaignAvailabilityItem[] }> => {
+    await requireCurrentWorkspaceAccount(request);
     requireQuividiAccess(request);
     const rawIds = (request.data as { campaignIds?: unknown } | undefined)
       ?.campaignIds;
@@ -1465,6 +1473,7 @@ export const cameraHealthBackfill = onCall(
     catalogMappingsUpdated: number;
     alerts: CameraHealthAlertReconcileSummary;
   }> => {
+    await requireCurrentWorkspaceAccount(request);
     const auth = requireQuividiAccess(request);
     if (!canForceRefreshQuividi(roleFromClaims(auth.token))) {
       throw new HttpsError(

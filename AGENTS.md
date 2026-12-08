@@ -1562,3 +1562,24 @@ actualiza también `firestore.rules` / `storage.rules`.
   y avisa. Mantiene resultados actuales de Odoo, incluidos vencidos abiertos y
   reaperturas, y respeta sus calendarios/pausas. KPI, gráficas, detalle, filtros y
   Excel muestran ambos tipos y denominadores; global conserva la regla anterior.
+
+## Mis campañas y rol KAM
+
+El administrador asigna el rol KAM en Usuarios y permisos y vincula el correo
+verificado al nombre de Comercial de Ekon. Cada nombre admite un solo UID.
+La consulta comprueba el UID, el correo actual y la asignación en cada lectura.
+Solo publica campañas digitales activas con un comercial inequívoco en todas
+las líneas del mismo retailer y número de campaña. Las pendientes se consultan
+en administración. Las campañas existentes se resuelven desde la importación
+guardada, incluido el Comercial de los campos de origen.
+
+Mis campañas agrupa cliente, creatividad, catorcena, retailer, soporte y número
+de campaña, y permite consultar los checks de cada línea. Cada elemento sin
+creatividad queda pendiente por separado. La consulta es de solo lectura.
+
+Las cuentas sin rol explícito quedan pendientes de asignación. Antes del
+despliegue, verificar los usuarios internos históricos que usaban Consulta
+sin claim y asignarles viewer. Desplegar reglas de Firestore, Storage y
+Functions antes de habilitar cuentas KAM. Storage necesita autorización
+para consultar el espejo de roles en Firestore. Pruebas con dos identidades
+locales y servicios emulados mediante npm run test:kam-access.

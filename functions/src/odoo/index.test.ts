@@ -1,3 +1,4 @@
+vi.mock('firebase-admin/auth', () => ({ getAuth: () => ({ getUser: async (uid: string) => ({customClaims: {role: uid}}) }) }));
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const call = vi.hoisted(() => vi.fn());
 vi.mock('../quividi/odooTickets', async (importOriginal) => ({
@@ -18,7 +19,7 @@ vi.mock('firebase-functions/v2/https', async (importOriginal) => {
 import { overview } from './index';
 import { OdooApiError } from '../quividi/odooTickets';
 const run = overview as unknown as (request: {
-  auth?: { token: { role: string } };
+  auth?: { uid: string; token: { role: string } };
   data: { month: string };
 }) => Promise<{
   tickets: {
@@ -39,7 +40,7 @@ describe('lectura segura Odoo', () => {
     });
     await expect(
       run({
-        auth: { token: { role: 'commercial' } },
+        auth: { uid: 'commercial', token: { role: 'commercial' } },
         data: { month: '2026-09' },
       }),
     ).rejects.toMatchObject({ code: 'permission-denied' });
@@ -89,7 +90,7 @@ describe('lectura segura Odoo', () => {
       return [];
     });
     const result = await run({
-      auth: { token: { role: 'viewer' } },
+      auth: { uid: 'viewer', token: { role: 'viewer' } },
       data: { month: '2026-09' },
     });
     expect(result.warnings).toHaveLength(1);
@@ -154,7 +155,7 @@ describe('lectura segura Odoo', () => {
       return [];
     });
     const request = {
-      auth: { token: { role: 'viewer' } },
+      auth: { uid: 'viewer', token: { role: 'viewer' } },
       data: { month: '2026-09' },
     };
     const result = await run(request);
@@ -177,7 +178,7 @@ describe('lectura segura Odoo', () => {
       new OdooApiError('helpdesk.team', 'search_read', 400, 'odoo-language'),
     );
     await expect(
-      run({ auth: { token: { role: 'admin' } }, data: { month: '2026-09' } }),
+      run({ auth: { uid: 'admin', token: { role: 'admin' } }, data: { month: '2026-09' } }),
     ).rejects.toMatchObject({
       code: 'failed-precondition',
       details: {

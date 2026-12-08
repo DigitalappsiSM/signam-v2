@@ -30,7 +30,7 @@
 
 const admin = require('firebase-admin');
 
-const ROLES = ['admin', 'operator', 'viewer', 'commercial'];
+const ROLES = ['admin', 'operator', 'viewer', 'commercial', 'kam'];
 
 function fail(msg) {
   console.error(`\n✖ ${msg}\n`);
@@ -43,7 +43,7 @@ async function main() {
   if (!target) {
     fail(
       'Falta el usuario.\n' +
-        'Uso: node functions/set-user-role.cjs <email-o-uid> [admin|operator|viewer|commercial]',
+        'Uso: node functions/set-user-role.cjs <email-o-uid> [admin|operator|viewer|commercial|kam]',
     );
   }
   if (role && !ROLES.includes(role)) {
@@ -70,7 +70,7 @@ async function main() {
 
   if (!user) fail(`No se encontró ningún usuario con "${target}".`);
 
-  const currentRole = user.customClaims?.role ?? 'viewer';
+  const currentRole = user.customClaims?.role ?? 'sin asignar';
 
   // Solo consulta.
   if (!role) {
