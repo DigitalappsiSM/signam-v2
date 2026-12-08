@@ -141,6 +141,7 @@ export function CatalogPage() {
     quividiLocationId2: number | null,
     measurementPointCode: string,
     measurementPointCode2: string,
+    cadena: string,
   ) {
     setSaving(true);
     try {
@@ -155,6 +156,7 @@ export function CatalogPage() {
           quividiLocationId2,
           measurementPointCode,
           measurementPointCode2,
+          cadena,
         );
       } else if (form.mode === 'edit') {
         await updateScreen(
@@ -168,6 +170,7 @@ export function CatalogPage() {
           quividiLocationId2,
           measurementPointCode,
           measurementPointCode2,
+          cadena,
         );
       }
       setForm({ mode: 'closed' });
@@ -348,6 +351,7 @@ export function CatalogPage() {
             <thead>
               <tr>
                 <th>Tienda</th>
+                <th>Cadena</th>
                 <th>Nombre de tienda</th>
                 <th>Ubicación</th>
                 <th>Modelo</th>
@@ -375,6 +379,7 @@ export function CatalogPage() {
                       title={`Tienda ${screen.original['Numero de Tienda'] ?? ''}`}
                     />
                   </td>
+                  <td>{screen.metadata.cadena ?? 'Liverpool'}</td>
                   <td>{screen.original['Nombre de tienda']}</td>
                   <td>
                     <StoreLocationCell
@@ -487,6 +492,9 @@ export function CatalogPage() {
             form.mode === 'create' ? 'Agregar pantalla' : 'Editar pantalla'
           }
           initial={form.mode === 'edit' ? form.screen.original : undefined}
+          initialCadena={
+            form.mode === 'edit' ? form.screen.metadata.cadena : undefined
+          }
           initialCalendarSupport={
             form.mode === 'edit' ? form.screen.metadata.calendarSupport : ''
           }

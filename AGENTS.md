@@ -1583,3 +1583,13 @@ sin claim y asignarles viewer. Desplegar reglas de Firestore, Storage y
 Functions antes de habilitar cuentas KAM. Storage necesita autorización
 para consultar el espejo de roles en Firestore. Pruebas con dos identidades
 locales y servicios emulados mediante npm run test:kam-access.
+
+### Cadena en los catálogos CMS
+
+Campo descriptivo y editable por registro. Los registros históricos sin campo
+se muestran como Liverpool en Admira y Chedraui en Grassfish. El XLSX de
+Admira admite y exporta la columna opcional Cadena, almacenada en metadata
+y separada de los 12 campos oficiales. El CSV Grassfish admite Cadena como
+séptima columna. Una actualización de metadatos o de player sin valor de Cadena
+conserva el valor existente. Cambiar la etiqueta no asigna campañas ni habilita
+una red Quividi nueva. La consulta de cámaras Chedraui considera sus players.

@@ -125,7 +125,7 @@ function headerRow(includeMapping: boolean, includeQuividi: boolean): string[] {
       QUIVIDI_EXPORT_HEADER_2,
       MEASUREMENT_POINT_EXPORT_HEADER_2,
     );
-  return headers;
+  return [...headers, 'Cadena'];
 }
 
 /** Anchos alineados con `headerRow`. */
@@ -136,7 +136,7 @@ function headerWidths(
   const widths = ADMIRA_CATALOG_HEADERS.map((h) => COLUMN_WIDTHS[h]);
   if (includeMapping) widths.push(MAPPING_WIDTH);
   if (includeQuividi) widths.push(QUIVIDI_WIDTH, 18, QUIVIDI_WIDTH, 18);
-  return widths;
+  return [...widths, 20];
 }
 
 /** Convierte una pantalla en la fila de valores (12 campos + mapeo opcional). */
@@ -155,7 +155,7 @@ function screenToRow(
       screen.metadata.measurementPointCode2 ?? '',
     );
   }
-  return values;
+  return [...values, screen.metadata.cadena ?? 'Liverpool'];
 }
 
 /**
@@ -335,6 +335,12 @@ export const FIELD_GUIDE: readonly FieldGuide[] = [
     description:
       'Código estable SIGNAM del punto físico medido por la segunda cámara.',
     example: 'P2',
+  },
+  {
+    header: 'Cadena',
+    required: false,
+    description: 'Cadena comercial de la pantalla.',
+    example: 'Liverpool',
   },
 ];
 

@@ -27,6 +27,7 @@ export interface SheetData {
 
 /** Una fila de datos mapeada a los campos originales, con su fila de origen. */
 export interface MasterRow {
+  cadena?: string;
   original: AdmiraScreenOriginal;
   /** Número de fila en el archivo (1-based). */
   sourceRow: number;
@@ -189,6 +190,7 @@ export function analyzeMaster(sheets: readonly SheetData[]): MasterAnalysis {
   //    "adicional" ni oficial).
   const columnByHeader = new Map<AdmiraCatalogHeader, number>();
   const extra: string[] = [];
+  let cadenaCol = -1;
   let mappingCol = -1;
   let mappingColumn: string | null = null;
   let quividiCameraCol = -1;
@@ -205,6 +207,8 @@ export function analyzeMaster(sheets: readonly SheetData[]): MasterAnalysis {
     const official = OFFICIAL_BY_NORM.get(normalizeHeader(text));
     if (official) {
       if (!columnByHeader.has(official)) columnByHeader.set(official, col);
+    } else if (normalizeHeader(text) === 'cadena') {
+      cadenaCol = col;
     } else if (MAPPING_ALIASES.has(normalizeHeader(text))) {
       if (mappingCol === -1) {
         mappingCol = col;
@@ -284,6 +288,9 @@ export function analyzeMaster(sheets: readonly SheetData[]): MasterAnalysis {
         : '';
     rows.push({
       original,
+      ...(cadenaCol >= 0 && cells[cadenaCol]?.trim()
+        ? { cadena: cells[cadenaCol]!.trim() }
+        : {}),
       sourceRow: r + 1,
       calendarSupport,
       quividiCameraName,

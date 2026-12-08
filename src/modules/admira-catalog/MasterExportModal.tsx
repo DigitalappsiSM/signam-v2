@@ -96,9 +96,10 @@ export function MasterExportModal({
 
         <p className="text-muted">
           Genera un archivo con la hoja <code>Consolidado</code> y los{' '}
-          <strong>12 campos oficiales</strong> del maestro, en el mismo formato
-          que la importación (puede volver a importarse). Los metadatos SIGNAM
-          (estado, versión, autores, fechas) nunca se incluyen.
+          <strong>12 campos oficiales</strong> del maestro y la columna Cadena,
+          en el mismo formato que la importación (puede volver a importarse).
+          Los metadatos SIGNAM (estado, versión, autores, fechas) nunca se
+          incluyen.
         </p>
 
         <fieldset className="import__mode">

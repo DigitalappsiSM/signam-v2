@@ -1,5 +1,11 @@
 import { httpsCallable } from 'firebase/functions';
-import { collection, doc, getDocs, writeBatch } from 'firebase/firestore';
+import {
+  collection,
+  doc,
+  getDocs,
+  updateDoc,
+  writeBatch,
+} from 'firebase/firestore';
 import {
   GRASSFISH_IMPORT_LIMIT,
   type GrassfishPlayer,
@@ -30,9 +36,15 @@ export async function saveGrassfishPlayers(
   const db = database();
   const batch = writeBatch(db);
   for (const player of players) {
-    batch.set(doc(db, COLLECTION, player.boxId), player);
+    batch.set(doc(db, COLLECTION, player.boxId), player, { merge: true });
   }
   await batch.commit();
+}
+
+export async function updatePlayerCadena(boxId: string, cadena: string) {
+  await updateDoc(doc(database(), COLLECTION, boxId), {
+    cadena: cadena.trim(),
+  });
 }
 
 export async function validateChedrauiLocations(locationIds: number[]) {

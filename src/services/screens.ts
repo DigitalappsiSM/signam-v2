@@ -60,6 +60,7 @@ export async function createScreen(
   quividiLocationId2: number | null = null,
   measurementPointCode = '',
   measurementPointCode2 = '',
+  cadena = 'Liverpool',
 ): Promise<string> {
   const point1 = buildMeasurementPointId({
     storeNumber: original['Numero de Tienda'] ?? '',
@@ -91,6 +92,7 @@ export async function createScreen(
     original: sanitizeOriginal(original),
     metadata: {
       ...newScreenMetadata(actor, now),
+      cadena: cadena.trim(),
       calendarSupport: calendarSupport.trim(),
       quividiLocationId,
       quividiCameraName: quividiCameraName.trim(),
@@ -117,6 +119,7 @@ export async function updateScreen(
   quividiLocationId2?: number | null,
   measurementPointCode?: string,
   measurementPointCode2?: string,
+  cadena?: string,
 ): Promise<void> {
   const nextSupport = calendarSupport ?? screen.metadata.calendarSupport;
   const nextPointCode =
@@ -162,6 +165,7 @@ export async function updateScreen(
   await updateDoc(doc(db(), COLLECTION, screen.id), {
     original: sanitizeOriginal(original),
     metadata: bumpMetadata(screen.metadata, actor, Date.now(), {
+      ...(cadena ? { cadena: cadena.trim() } : {}),
       ...(calendarSupport === undefined
         ? {}
         : { calendarSupport: calendarSupport.trim() }),
@@ -250,6 +254,7 @@ export async function importMasterScreens(
         original: sanitizeOriginal(row.original),
         metadata: {
           ...newScreenMetadata(actor, now),
+          cadena: row.cadena ?? 'Liverpool',
           source: source.fileName,
           sourceSheet: source.sheet,
           sourceRow: row.sourceRow,
@@ -341,6 +346,7 @@ export function masterMetadataPatch(
   row: MasterRow,
   fields: MasterMetadataUpdateFields,
 ): {
+  cadena?: string;
   calendarSupport?: string;
   quividiCameraName?: string;
   quividiCameraName2?: string;
@@ -348,6 +354,7 @@ export function masterMetadataPatch(
   measurementPointCode2?: string;
 } {
   return {
+    ...(row.cadena ? { cadena: row.cadena } : {}),
     ...(fields.calendarSupport
       ? { calendarSupport: row.calendarSupport.trim() }
       : {}),

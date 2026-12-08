@@ -49,3 +49,14 @@ describe('importación del catálogo Grassfish', () => {
     ).toThrow(/duplicado/);
   });
 });
+
+it('conserva la cadena opcional del CSV sin asignarla en una carga antigua', () => {
+  expect(
+    parseGrassfishCatalog(
+      HEADER + ',Cadena\nBOX-01,Norte,,,,primary, Soriana ',
+    )[0]?.cadena,
+  ).toBe('Soriana');
+  expect(
+    parseGrassfishCatalog(HEADER + '\nBOX-01,Norte,,,,primary')[0],
+  ).not.toHaveProperty('cadena');
+});

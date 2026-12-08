@@ -33,6 +33,7 @@ export interface AdmiraScreenOriginal {
 
 /** Metadatos que agrega SIGNAM. Nunca se exportan dentro del maestro. */
 export interface SignamMetadata {
+  cadena?: string;
   active: boolean;
   createdAt: EpochMillis;
   updatedAt: EpochMillis;

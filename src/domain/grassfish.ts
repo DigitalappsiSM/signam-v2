@@ -7,6 +7,7 @@ export interface GrassfishCamera {
 }
 
 export interface GrassfishPlayer {
+  cadena?: string;
   boxId: string;
   name: string;
   storeKey: string | null;
@@ -47,12 +48,18 @@ export function parseGrassfishCatalog(csv: string): GrassfishPlayer[] {
     defval: '',
     blankrows: false,
   });
+  const expectedHeaders =
+    headers?.length === HEADERS.length + 1 ? [...HEADERS, 'Cadena'] : HEADERS;
   if (
     !headers ||
-    headers.length !== HEADERS.length ||
-    HEADERS.some((header, idx) => header !== headers[idx]?.trim())
+    headers.length !== expectedHeaders.length ||
+    expectedHeaders.some((header, index) => header !== headers[index]?.trim())
   ) {
-    throw new Error('El encabezado debe ser: ' + HEADERS.join(', '));
+    throw new Error(
+      'El encabezado debe ser: ' +
+        HEADERS.join(', ') +
+        '. Puedes añadir Cadena al final.',
+    );
   }
   if (!rows.length || rows.length > GRASSFISH_IMPORT_LIMIT) {
     throw new Error('El archivo debe contener entre 1 y 400 players.');
@@ -68,6 +75,7 @@ export function parseGrassfishCatalog(csv: string): GrassfishPlayer[] {
       loc1 = '',
       loc2 = '',
       mode = '',
+      cadena = '',
     ] = row.map((cell) => String(cell).trim());
     try {
       if (!/^[A-Z0-9_-]{1,40}$/.test(boxId) || !name || name.length > 150) {
@@ -95,6 +103,7 @@ export function parseGrassfishCatalog(csv: string): GrassfishPlayer[] {
         locations.add(point.locationId);
       }
       return {
+        ...(headers.length > HEADERS.length && cadena ? { cadena } : {}),
         boxId,
         name,
         storeKey: storeKey || null,

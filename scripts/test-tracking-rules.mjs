@@ -62,6 +62,13 @@ test('seguimiento: historial vacío, migración y protección del prefijo', asyn
       setDoc(doc(ctx.firestore(), 'campaignOperationalTracking', id), data),
     );
   try {
+    await t.test('Cadena de Grassfish admite documentos anteriores y actualizaciones de admin', async () => {
+      const db = env.authenticatedContext('gestor', { role: 'admin' }).firestore();
+      const player = doc(db, 'grassfishPlayers', 'BOX-01');
+      await assertSucceeds(setDoc(player, {boxId:'BOX-01', name:'Entrada', storeKey:null, displayCount:2, camera1:null, camera2:null, audienceMode:'primary'}));
+      await assertSucceeds(updateDoc(player, {cadena:'Soriana'}));
+      await assertFails(updateDoc(player, {cadena:42}));
+    });
     await t.test('KAM y cuentas pendientes quedan fuera de las colecciones de operación', async () => {
       await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'users', 'antigua'), { role: 'kam' }));
       for (const [uid, claims] of [['ana', {role:'kam'}], ['bea', {role:'kam'}], ['antigua', {role:'admin'}], ['nueva', {}]]) {

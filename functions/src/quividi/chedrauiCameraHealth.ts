@@ -39,6 +39,7 @@ const civilDate = new Intl.DateTimeFormat('sv-SE', {
 });
 
 interface CatalogPlayer {
+  cadena?: string;
   boxId: string;
   name: string;
   storeKey?: string | null;
@@ -54,7 +55,7 @@ export function linkChedrauiCameraObservations(
     locations.map((location) => [location.id, location]),
   );
   return players
-    .slice()
+    .filter(player => (player.cadena ?? 'Chedraui').trim().toLowerCase() === 'chedraui')
     .sort((a, b) => a.name.localeCompare(b.name, 'es-MX'))
     .flatMap((player) =>
       [player.camera1, player.camera2].flatMap((camera, index) => {

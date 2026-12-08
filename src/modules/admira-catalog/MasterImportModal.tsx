@@ -231,8 +231,9 @@ export function MasterImportModal({
                   />
                   <span>
                     <strong>Actualizar mapeos</strong> — no crea ni borra
-                    pantallas; actualiza únicamente Normalización Liverpool y
-                    Cámara(s) Quividi en las filas que coincidan.
+                    pantallas. Actualiza Cadena, Normalización Liverpool y los
+                    campos de cámara y punto presentes en las filas
+                    coincidentes.
                   </span>
                 </label>
                 <label>
