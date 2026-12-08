@@ -76,6 +76,7 @@ export function groupCampaigns(
   owned: Placement[],
   items: DigitalItem[],
   tracking: Map<string, Tracking>,
+  includeCommercial = false,
 ) {
   const source = new Map(owned.map((row) => [row.id, row]));
   interface Line {
@@ -94,6 +95,7 @@ export function groupCampaigns(
     creativityId: string;
     period: string;
     lines: Line[];
+    commercials?: string[];
   }
   const groups = new Map<string, Card>();
   for (const item of items) {
@@ -129,6 +131,10 @@ export function groupCampaigns(
       period: item.periodLabel,
       lines: [],
     };
+    if (includeCommercial) {
+      const names = item.placementRowIds.map((id) => seller(source.get(id)!));
+      card.commercials = [...new Set([...(card.commercials ?? []), ...names])];
+    }
     const state = tracking.get(item.id);
     for (const id of item.placementRowIds) {
       card.lines.push({

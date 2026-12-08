@@ -1605,3 +1605,9 @@ catálogo. Box-ID identifica el documento y es de solo lectura en una edición.
 El catálogo exporta todos los registros en XLSX con las columnas que admite
 la carga de Grassfish. La carga reconoce XLSX y conserva la compatibilidad con
 CSV. La edición y la carga comparten la validación de los campos del player.
+
+La ruta Campañas KAM permite a administradores consultar las campañas digitales
+activas de todas las cuentas y filtrar por Comercial de Ekon. También muestra
+líneas con asignación pendiente para facilitar su revisión. La callable
+verifica el rol vigente del administrador. Mis campañas conserva la consulta
+por cuenta KAM y su vínculo verificado.
