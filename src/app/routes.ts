@@ -30,6 +30,13 @@ export const NAV_GROUP_ORDER: NavGroup[] = [
 
 export const NAV_ROUTES: RouteMeta[] = [
   {
+    path: '/campanas-kam',
+    label: 'Campañas KAM',
+    icon: 'activity',
+    description: 'Seguimiento de campañas digitales por comercial de Ekon.',
+    group: 'Campañas',
+  },
+  {
     path: '/mis-campanas',
     label: 'Mis campañas',
     icon: 'activity',
@@ -214,6 +221,7 @@ const COMMERCIAL_ROUTE_PATHS = new Set([
  * módulos; el resto conserva la matriz histórica basada en permisos.
  */
 export function canAccessRoute(role: UserRole, route: RouteMeta): boolean {
+  if (route.path === '/campanas-kam') return role === 'admin';
   if (role === 'kam' || route.path === '/mis-campanas')
     return role === 'kam' && route.path === '/mis-campanas';
   if (role === 'commercial' && !COMMERCIAL_ROUTE_PATHS.has(route.path)) {

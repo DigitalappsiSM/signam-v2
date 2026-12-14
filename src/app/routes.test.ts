@@ -69,3 +69,10 @@ it('limita el menú KAM a Mis campañas', () => {
     ),
   ).toEqual(['/mis-campanas']);
 });
+
+it('muestra Campañas KAM exclusivamente a administradores', () => {
+  const route = NAV_ROUTES.find(({ path }) => path === '/campanas-kam')!;
+  expect(canAccessRoute('admin', route)).toBe(true);
+  for (const role of ['kam', 'operator', 'commercial', 'viewer'] as const)
+    expect(canAccessRoute(role, route)).toBe(false);
+});
