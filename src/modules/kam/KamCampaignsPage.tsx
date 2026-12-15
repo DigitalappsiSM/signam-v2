@@ -225,7 +225,7 @@ function AudienceDownload({ card }: { card: KamCampaign }) {
       link.href = url;
       link.download =
         `Audiencia_Chedraui_${card.number}_${card.period}.pdf`.replace(
-          /[\/:*?"<>|]/g,
+          /[\\/:*?"<>|]/g,
           '-',
         );
       link.click();
