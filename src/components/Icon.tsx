@@ -42,7 +42,8 @@ export type IconName =
   | 'camera-off'
   | 'wrench'
   | 'image'
-  | 'zoom-in';
+  | 'zoom-in'
+  | 'download';
 
 /** Contenido (`<path>`, etc.) de cada icono en un viewBox 0 0 24 24. */
 const PATHS: Record<IconName, JSX.Element> = {
@@ -54,6 +55,7 @@ const PATHS: Record<IconName, JSX.Element> = {
       <rect x="3" y="14" width="7" height="7" rx="1.5" />
     </>
   ),
+  download: <path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4" />,
   activity: <path d="M3 12h4l3 8 4-16 3 8h4" />,
   bell: (
     <>

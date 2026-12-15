@@ -1,6 +1,7 @@
 import { requireCurrentWorkspaceAccount } from '../workspaceAccess';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
 import {
   onCall,
   HttpsError,
@@ -25,10 +26,21 @@ function requireRole(request: CallableRequest, role: 'admin' | 'kam') {
   return request.auth;
 }
 
-async function placements(): Promise<Placement[]> {
-  const snapshot = await getFirestore()
+const RETAILER = 'CHEDRAUI';
+const SUPPORT = 'MUPI_DIGITAL';
+const AUDIENCE_REPORTS = 'kamAudienceReports';
+const MAX_PDF_BYTES = 5 * 1024 * 1024;
+
+async function placements(mupiChedrauiOnly = false): Promise<Placement[]> {
+  const active = getFirestore()
     .collection('digitalPlacementRows')
-    .where('active', '==', true)
+    .where('active', '==', true);
+  const scope = mupiChedrauiOnly
+    ? active
+        .where('retailerCode', '==', RETAILER)
+        .where('supportCode', '==', SUPPORT)
+    : active;
+  const snapshot = await scope
     .select(
       'retailerCode',
       'campaignNumber',
@@ -161,10 +173,10 @@ async function rowsForKam(request: CallableRequest): Promise<Placement[]> {
       'La cuenta necesita un correo verificado.',
     );
   if (!binding.exists || binding.get('email') !== email) return [];
-  return ownedPlacements(await placements(), binding.get('nameKey'));
+  return ownedPlacements(await placements(true), binding.get('nameKey'));
 }
 
-export const campaigns = onCall(async (request) => {
+async function campaignCards(request: CallableRequest) {
   const admin = request.auth?.token.role === 'admin';
   if (admin) await requireCurrentWorkspaceAccount(request);
   const id: unknown = request.data?.id;
@@ -177,7 +189,7 @@ export const campaigns = onCall(async (request) => {
       'Identificador de campaña inválido.',
     );
   const db = getFirestore();
-  const rows = admin ? await placements() : await rowsForKam(request);
+  const rows = admin ? await placements(true) : await rowsForKam(request);
   const numbers = [...new Set(rows.map((row) => row.campaignNumber))];
   const items: DigitalItem[] = [];
   const allowedIds = new Set(rows.map((row) => row.id));
@@ -190,6 +202,8 @@ export const campaigns = onCall(async (request) => {
       const item = { ...doc.data(), id: doc.id } as DigitalItem;
       if (
         doc.get('active') === true &&
+        item.retailerCode === RETAILER &&
+        item.supportCode === SUPPORT &&
         item.placementRowIds?.length &&
         item.placementRowIds.every((key) => allowedIds.has(key))
       )
@@ -197,7 +211,7 @@ export const campaigns = onCall(async (request) => {
     }
   }
   const tracking = new Map<string, Tracking>();
-  for (let i = 0; i < items.length; i += 100) {
+  for (let i = 0; admin && i < items.length; i += 100) {
     const docs = await db.getAll(
       ...items
         .slice(i, i + 100)
@@ -216,7 +230,86 @@ export const campaigns = onCall(async (request) => {
         'not-found',
         'Campaña no disponible para esta cuenta.',
       );
-    return { campaigns: [card] };
+    return { admin, cards: [card] };
   }
-  return { campaigns: cards };
+  return { admin, cards };
+}
+
+export const campaigns = onCall(async (request) => {
+  const { admin, cards } = await campaignCards(request);
+  const reports = getFirestore().collection(AUDIENCE_REPORTS);
+  const available = new Set<string>();
+  for (let offset = 0; offset < cards.length; offset += 100) {
+    const docs = await getFirestore().getAll(
+      ...cards.slice(offset, offset + 100).map((card) => reports.doc(card.id)),
+      { fieldMask: ['published'] },
+    );
+    for (const doc of docs) {
+      if (doc.get('published') === true) available.add(doc.id);
+    }
+  }
+  return {
+    campaigns: cards.map(({ lines, ...card }) => ({
+      ...card,
+      ...(admin ? { lines } : {}),
+      pdfAvailable: available.has(card.id),
+    })),
+  };
+});
+
+export const downloadPdf = onCall(async (request) => {
+  if (
+    typeof request.data?.id !== 'string' ||
+    !/^[a-f0-9]{64}$/.test(request.data.id)
+  )
+    throw new HttpsError(
+      'invalid-argument',
+      'Identificador de campaña inválido.',
+    );
+  const {
+    cards: [card],
+  } = await campaignCards(request);
+  const ref = getFirestore().collection(AUDIENCE_REPORTS).doc(card!.id);
+  const report = await ref.get();
+  if (report.get('published') !== true)
+    throw new HttpsError(
+      'not-found',
+      'El informe de audiencia aún no está disponible.',
+    );
+  const generation = report.get('generation');
+  if (typeof generation !== 'string' || !/^\d+$/.test(generation))
+    throw new HttpsError(
+      'failed-precondition',
+      'El informe de audiencia debe generarse de nuevo.',
+    );
+
+  const file = getStorage()
+    .bucket()
+    .file(`kam-audience-reports/${card!.id}.pdf`, { generation });
+  try {
+    const [metadata] = await file.getMetadata();
+    const size = Number(metadata.size);
+    if (
+      metadata.contentType !== 'application/pdf' ||
+      !(size > 0 && size <= MAX_PDF_BYTES)
+    )
+      throw new HttpsError(
+        'failed-precondition',
+        'El archivo de audiencia no es un PDF válido para descarga.',
+      );
+    const [pdf] = await file.download();
+    if (pdf.subarray(0, 5).toString('ascii') !== '%PDF-')
+      throw new HttpsError(
+        'failed-precondition',
+        'El archivo de audiencia no es un PDF válido para descarga.',
+      );
+    return { pdf: pdf.toString('base64') };
+  } catch (error) {
+    if ((error as { code?: unknown }).code === 404)
+      throw new HttpsError(
+        'not-found',
+        'El informe de audiencia aún no está disponible.',
+      );
+    throw error;
+  }
 });

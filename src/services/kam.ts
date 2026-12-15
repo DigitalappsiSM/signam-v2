@@ -12,7 +12,8 @@ export interface KamCampaign {
   creativityId: string;
   period: string;
   commercials?: string[];
-  lines: {
+  pdfAvailable: boolean;
+  lines?: {
     lineNumber: string;
     cancelled: boolean;
     checks: { link: boolean; validation: boolean; cms: boolean };
@@ -34,3 +35,11 @@ export const getKamAdministration = () =>
   call<KamAdministration>('kam-administration', {});
 export const setKamBinding = (uid: string, email: string, name: string) =>
   call('kam-bind', { uid, email, name });
+
+export async function downloadKamAudiencePdf(id: string): Promise<Blob> {
+  const { pdf } = await call<{ pdf: string }>('kam-downloadPdf', { id });
+  const bytes = Uint8Array.from(atob(pdf), (character) =>
+    character.charCodeAt(0),
+  );
+  return new Blob([bytes], { type: 'application/pdf' });
+}

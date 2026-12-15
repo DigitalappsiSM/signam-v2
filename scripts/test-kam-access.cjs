@@ -4,6 +4,7 @@ const { createRequire } = require('node:module');
 const backend = createRequire(require.resolve('../functions/package.json'));
 const { initializeApp } = backend('firebase-admin/app');
 const { getAuth } = backend('firebase-admin/auth');
+const { getStorage } = backend('firebase-admin/storage');
 const { getFirestore } = backend('firebase-admin/firestore');
 const { test } = require('node:test');
 const fs = require('node:fs');
@@ -23,8 +24,8 @@ test('dos identidades consultan campañas existentes únicamente con su vínculo
   ]) {
     assert.match(process.env[key] ?? '', /^(127\.0\.0\.1|localhost):\d+$/);
   }
-  initializeApp({ projectId });
-  const { bind, campaigns } = require('../functions/lib/kam');
+  initializeApp({ projectId, storageBucket: projectId + '.appspot.com' });
+  const { bind, campaigns, downloadPdf } = require('../functions/lib/kam');
   const auth = getAuth(),
     db = getFirestore();
   const request = (uid, role, data = {}) => ({
@@ -51,16 +52,25 @@ test('dos identidades consultan campañas existentes únicamente con su vínculo
     bind.run(
       request('admin', 'admin', { uid, email: uid + '@example.test', name }),
     );
-  for (const [id, number, seller] of [
+  for (const [
+    id,
+    number,
+    seller,
+    supportCode = 'MUPI_DIGITAL',
+    retailerCode = 'CHEDRAUI',
+  ] of [
     ['20', '26801', 'Ana'],
     ['50', '26801', 'Ana'],
     ['60', '26912', 'Bea'],
     ['70', '26920', ''],
+    ['80', '26801', 'Otro comercial', 'COPETE_DIGITAL'],
+    ['90', '26930', 'Ana', 'MUPI_DIGITAL', 'OTRA_CADENA'],
   ]) {
     const shared = {
       campaignNumber: number,
       active: true,
-      retailerCode: 'CHEDRAUI',
+      retailerCode,
+      supportCode,
     };
     await db
       .doc('digitalPlacementRows/' + id)
@@ -69,7 +79,6 @@ test('dos identidades consultan campañas existentes únicamente con su vínculo
       ...shared,
       placementRowIds: [id],
       retailerLabel: 'Chedraui',
-      supportCode: 'MUPI',
       supportLabel: 'Mupi digital',
       client: 'Cliente',
       advertiser: 'Marca',
@@ -91,7 +100,8 @@ test('dos identidades consultan campañas existentes únicamente con su vínculo
     a.map((c) => c.number),
     ['26801'],
   );
-  assert.equal(a[0].lines.length, 2);
+  assert.equal(a[0].lines, undefined);
+  assert.equal(a[0].pdfAvailable, false);
   assert.deepEqual(
     b.map((c) => c.number),
     ['26912'],
@@ -99,6 +109,19 @@ test('dos identidades consultan campañas existentes únicamente con su vínculo
   assert.deepEqual(await list('ana', { id: a[0].id }), a);
   await assert.rejects(list('bea', { id: a[0].id }), { code: 'not-found' });
   await assert.rejects(list('ana', { id: b[0].id }), { code: 'not-found' });
+  const { digest } = require('../functions/lib/kam/campaigns');
+  const copete = digest(
+    JSON.stringify([
+      'CHEDRAUI',
+      'COPETE_DIGITAL',
+      '26801',
+      'CLIENTE',
+      '2026-12-15',
+      '2026-12-28',
+      '66844',
+      null,
+    ]),
+  );
   const admin = async (data) =>
     (await campaigns.run(request('admin', 'admin', data))).campaigns;
   const all = await admin();
@@ -111,10 +134,41 @@ test('dos identidades consultan campañas existentes únicamente con su vínculo
     ],
   );
   assert.equal((await admin({ id: b[0].id }))[0].number, '26912');
+  await assert.rejects(admin({ id: copete }), { code: 'not-found' });
   await assert.rejects(campaigns.run(request('viewer', 'viewer')), {
     code: 'permission-denied',
   });
   await assert.rejects(campaigns.run(request('bea', 'admin')), {
+    code: 'permission-denied',
+  });
+  const fixture = Buffer.from('%PDF-1.7\nMuestra de prueba\n%%EOF');
+  const file = getStorage()
+    .bucket()
+    .file(`kam-audience-reports/${a[0].id}.pdf`);
+  await file.save(fixture, {
+    contentType: 'application/pdf',
+    resumable: false,
+  });
+  const [metadata] = await file.getMetadata();
+  await db
+    .collection('kamAudienceReports')
+    .doc(a[0].id)
+    .set({
+      published: true,
+      generation: String(metadata.generation),
+    });
+  assert.equal((await list('ana'))[0].pdfAvailable, true);
+  const pdf = (uid, role, id) => downloadPdf.run(request(uid, role, { id }));
+  assert.deepEqual(await pdf('ana', 'kam', a[0].id), {
+    pdf: fixture.toString('base64'),
+  });
+  assert.deepEqual(await pdf('admin', 'admin', a[0].id), {
+    pdf: fixture.toString('base64'),
+  });
+  await assert.rejects(pdf('bea', 'kam', a[0].id), { code: 'not-found' });
+  await assert.rejects(pdf('ana', 'kam', b[0].id), { code: 'not-found' });
+  await assert.rejects(pdf('admin', 'admin', copete), { code: 'not-found' });
+  await assert.rejects(pdf('viewer', 'viewer', a[0].id), {
     code: 'permission-denied',
   });
   await auth.updateUser('ana', { emailVerified: false });
