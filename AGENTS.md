@@ -1611,3 +1611,16 @@ activas de todas las cuentas y filtrar por Comercial de Ekon. También muestra
 líneas con asignación pendiente para facilitar su revisión. La callable
 verifica el rol vigente del administrador. Mis campañas conserva la consulta
 por cuenta KAM y su vínculo verificado.
+
+Campañas KAM y Mis campañas consultan ventanas activas de Mupi Digital de
+Chedraui (retailerCode CHEDRAUI, supportCode MUPI_DIGITAL). La restricción
+también aplica al detalle, al vínculo de Ekon y a la descarga del PDF. Para
+la cuenta KAM se muestran los datos que identifican el informe y el estado
+de disponibilidad del PDF. Los checks operativos se devuelven al administrador.
+
+El control de publicación de audiencia vive en kamAudienceReports/{id}, con
+published y la generación de Storage del archivo
+kam-audience-reports/{id}.pdf. Solo el generador de servidor publica esa
+referencia a una versión ya escrita del PDF. La callable vuelve a comprobar
+alcance y asignación antes de entregar el archivo de hasta 5 MiB. Los usuarios
+no escriben el manifiesto ni leen esos archivos directamente desde Storage.

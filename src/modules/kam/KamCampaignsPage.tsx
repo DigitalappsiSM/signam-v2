@@ -4,7 +4,12 @@ import { getFirebase } from '@/services/firebase';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { Link, useParams } from 'react-router-dom';
 import { PageHeader } from '@/components/PageHeader';
-import { getKamCampaigns, type KamCampaign } from '@/services/kam';
+import { Icon } from '@/components/Icon';
+import {
+  downloadKamAudiencePdf,
+  getKamCampaigns,
+  type KamCampaign,
+} from '@/services/kam';
 
 export function KamCampaignsPage() {
   const { campaignKey } = useParams();
@@ -74,8 +79,8 @@ function CampaignResults({ id, admin }: { id?: string; admin: boolean }) {
         title={admin ? 'Campañas KAM' : 'Mis campañas'}
         description={
           admin
-            ? 'Seguimiento de campañas digitales por comercial de Ekon.'
-            : 'Campañas digitales asignadas en Ekon.'
+            ? 'Mupi Digital de Chedraui por comercial de Ekon.'
+            : 'Informes de audiencia de Mupi Digital Chedraui asignados en Ekon.'
         }
       />
       {id && (
@@ -131,64 +136,127 @@ function CampaignResults({ id, admin }: { id?: string; admin: boolean }) {
                   .join(', ')}
               </p>
             )}
-            <p>
-              Cliente · {card.client || 'Sin dato'}
-              <br />
-              Producto · {card.product || 'Sin dato'}
-            </p>
+            {admin && (
+              <p>
+                Cliente · {card.client || 'Sin dato'}
+                <br />
+                Producto · {card.product || 'Sin dato'}
+              </p>
+            )}
             <p>
               {card.retailer} · {card.support} · {card.period}
             </p>
-            <p>
-              {card.creativityId
-                ? 'Creatividad ' + card.creativityId
-                : 'Pendiente de creatividad'}
-            </p>
-            {id ? (
-              <table>
-                <thead>
-                  <tr>
-                    {['Línea Ekon', 'Estado', 'Link', 'Validación', 'CMS'].map(
-                      (label) => (
-                        <th key={label}>{label}</th>
-                      ),
-                    )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {card.lines.map((line) => (
-                    <tr key={line.lineNumber}>
-                      <td>{line.lineNumber}</td>
-                      <td>{line.cancelled ? 'Cancelada' : 'Activa'}</td>
+            <AudienceDownload card={card} />
+            {admin && (
+              <p>
+                {card.creativityId
+                  ? 'Creatividad ' + card.creativityId
+                  : 'Pendiente de creatividad'}
+              </p>
+            )}
+            {admin &&
+              (id ? (
+                <table>
+                  <thead>
+                    <tr>
                       {[
-                        line.checks.link,
-                        line.checks.validation,
-                        line.checks.cms,
-                      ].map((checked, i) => (
-                        <td key={i}>{checked ? 'Completo' : 'Pendiente'}</td>
+                        'Línea Ekon',
+                        'Estado',
+                        'Link',
+                        'Validación',
+                        'CMS',
+                      ].map((label) => (
+                        <th key={label}>{label}</th>
                       ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <>
-                <p>
-                  Programación CMS ·{' '}
-                  {
-                    card.lines.filter(
-                      (line) => line.checks.cms && !line.cancelled,
-                    ).length
-                  }{' '}
-                  de {card.lines.filter((line) => !line.cancelled).length}{' '}
-                  líneas activas
-                </p>
-                <Link to={base + '/' + card.id}>Ver seguimiento</Link>
-              </>
-            )}
+                  </thead>
+                  <tbody>
+                    {(card.lines ?? []).map((line) => (
+                      <tr key={line.lineNumber}>
+                        <td>{line.lineNumber}</td>
+                        <td>{line.cancelled ? 'Cancelada' : 'Activa'}</td>
+                        {[
+                          line.checks.link,
+                          line.checks.validation,
+                          line.checks.cms,
+                        ].map((checked, i) => (
+                          <td key={i}>{checked ? 'Completo' : 'Pendiente'}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <>
+                  <p>
+                    Programación CMS ·{' '}
+                    {
+                      (card.lines ?? []).filter(
+                        (line) => line.checks.cms && !line.cancelled,
+                      ).length
+                    }{' '}
+                    de{' '}
+                    {
+                      (card.lines ?? []).filter((line) => !line.cancelled)
+                        .length
+                    }{' '}
+                    líneas activas
+                  </p>
+                  <Link to={base + '/' + card.id}>Ver seguimiento</Link>
+                </>
+              ))}
           </article>
         ))
       )}
     </section>
+  );
+}
+
+function AudienceDownload({ card }: { card: KamCampaign }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function download() {
+    setBusy(true);
+    setError('');
+    try {
+      const blob = await downloadKamAudiencePdf(card.id);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download =
+        `Audiencia_Chedraui_${card.number}_${card.period}.pdf`.replace(
+          /[\/:*?"<>|]/g,
+          '-',
+        );
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : 'No se pudo descargar el PDF.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div>
+      <button
+        type="button"
+        className="btn btn-secondary"
+        disabled={!card.pdfAvailable || busy}
+        onClick={() => void download()}
+      >
+        <Icon name="download" width={18} height={18} />
+        {busy
+          ? 'Descargando…'
+          : card.pdfAvailable
+            ? 'Descargar PDF de audiencia'
+            : 'PDF de audiencia pendiente'}
+      </button>
+      {error && <p role="alert">{error}</p>}
+    </div>
   );
 }
