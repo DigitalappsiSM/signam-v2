@@ -200,6 +200,9 @@ export interface QuividiCampaignReport {
   schemaVersion: 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
   campaignId: string;
   campaignName: string;
+  operationalStartHour?: number;
+  retailerLabel?: string;
+  campaignPeriods?: Array<{ start: string; end: string; label: string }>;
   startDate: string;
   endDate: string;
   generatedAt: number;

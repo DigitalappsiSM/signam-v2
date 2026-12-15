@@ -4,7 +4,6 @@ const { createRequire } = require('node:module');
 const backend = createRequire(require.resolve('../functions/package.json'));
 const { initializeApp } = backend('firebase-admin/app');
 const { getAuth } = backend('firebase-admin/auth');
-const { getStorage } = backend('firebase-admin/storage');
 const { getFirestore } = backend('firebase-admin/firestore');
 const { test } = require('node:test');
 const fs = require('node:fs');
@@ -13,7 +12,7 @@ const {
   assertFails,
   assertSucceeds,
 } = require('@firebase/rules-unit-testing');
-const { ref, uploadString } = require('firebase/storage');
+const { ref, uploadString, getBytes } = require('firebase/storage');
 const projectId = 'demo-signam-kam';
 
 test('dos identidades consultan campañas existentes únicamente con su vínculo verificado', async () => {
@@ -84,8 +83,8 @@ test('dos identidades consultan campañas existentes únicamente con su vínculo
       advertiser: 'Marca',
       product: 'Producto',
       periodLabel: 'C26',
-      periodStart: '2026-12-15',
-      periodEnd: '2026-12-28',
+      periodStart: '2026-11-17',
+      periodEnd: '2026-11-30',
       creativityId: '66844',
     });
   }
@@ -101,7 +100,6 @@ test('dos identidades consultan campañas existentes únicamente con su vínculo
     ['26801'],
   );
   assert.equal(a[0].lines, undefined);
-  assert.equal(a[0].pdfAvailable, false);
   assert.deepEqual(
     b.map((c) => c.number),
     ['26912'],
@@ -116,8 +114,8 @@ test('dos identidades consultan campañas existentes únicamente con su vínculo
       'COPETE_DIGITAL',
       '26801',
       'CLIENTE',
-      '2026-12-15',
-      '2026-12-28',
+      '2026-11-17',
+      '2026-11-30',
       '66844',
       null,
     ]),
@@ -141,36 +139,85 @@ test('dos identidades consultan campañas existentes únicamente con su vínculo
   await assert.rejects(campaigns.run(request('bea', 'admin')), {
     code: 'permission-denied',
   });
-  const fixture = Buffer.from('%PDF-1.7\nMuestra de prueba\n%%EOF');
-  const file = getStorage()
-    .bucket()
-    .file(`kam-audience-reports/${a[0].id}.pdf`);
-  await file.save(fixture, {
-    contentType: 'application/pdf',
-    resumable: false,
-  });
-  const [metadata] = await file.getMetadata();
-  await db
-    .collection('kamAudienceReports')
-    .doc(a[0].id)
-    .set({
-      published: true,
-      generation: String(metadata.generation),
-    });
-  assert.equal((await list('ana'))[0].pdfAvailable, true);
+  const boxes = [
+    '233',
+    '236',
+    '237',
+    '239',
+    '241',
+    '154',
+    '147',
+    '242',
+    '243',
+    '135',
+    '234',
+    '177',
+    '098',
+    '270',
+    '842',
+  ];
+  await Promise.all(
+    boxes.map((box, index) =>
+      db.doc('grassfishPlayers/CHOUT' + box).set({
+        boxId: 'CHOUT' + box,
+        cadena: 'Chedraui',
+        name: 'CH OUT Sucursal ' + box,
+        camera1: index < 10 ? { locationId: 100 + index } : null,
+      }),
+    ),
+  );
+  const quividi = require('../functions/lib/quividi/exportClient');
+  let exports = 0;
+  quividi.fetchQuividiLocations = async (network) => {
+    assert.equal(network, 3365);
+    return Array.from({ length: 10 }, (_, index) => ({ id: 100 + index }));
+  };
+  quividi.fetchQuividiExport = async (
+    params,
+    _source,
+    _read,
+    persist,
+    _operational,
+    network,
+  ) => {
+    assert.equal(network, 3365);
+    assert.equal(params.locations, '100,101,102,103,104,105,106,107,108,109');
+    exports++;
+    const payload = {
+      state: 'finished',
+      data: Array.from({ length: 10 }, (_, index) => ({
+        location_id: 100 + index,
+        period_start:
+          params.start.slice(0, 10) +
+          (params.time_resolution === '1h' ? 'T06:00:00' : 'T00:00:00'),
+        duration: 3600,
+        ots_count: 150,
+        watcher_count: 50,
+        gender: 1,
+        age_category: 3,
+      })),
+    };
+    await persist(payload);
+    return payload;
+  };
   const pdf = (uid, role, id) => downloadPdf.run(request(uid, role, { id }));
-  assert.deepEqual(await pdf('ana', 'kam', a[0].id), {
-    pdf: fixture.toString('base64'),
-  });
-  assert.deepEqual(await pdf('admin', 'admin', a[0].id), {
-    pdf: fixture.toString('base64'),
-  });
+  const ana = await pdf('ana', 'kam', a[0].id);
+  const administrator = await pdf('admin', 'admin', a[0].id);
+  for (const result of [ana, administrator]) {
+    assert.deepEqual(Object.keys(result), ['pdf']);
+    const bytes = Buffer.from(result.pdf, 'base64');
+    assert.equal(bytes.subarray(0, 5).toString('ascii'), '%PDF-');
+    assert.ok(bytes.includes(Buffer.from('/Count 6')));
+  }
+  assert.ok(exports >= 4);
+  const exportsAfterAllowedDownloads = exports;
   await assert.rejects(pdf('bea', 'kam', a[0].id), { code: 'not-found' });
   await assert.rejects(pdf('ana', 'kam', b[0].id), { code: 'not-found' });
   await assert.rejects(pdf('admin', 'admin', copete), { code: 'not-found' });
   await assert.rejects(pdf('viewer', 'viewer', a[0].id), {
     code: 'permission-denied',
   });
+  assert.equal(exports, exportsAfterAllowedDownloads);
   await auth.updateUser('ana', { emailVerified: false });
   await assert.rejects(list('ana'), { code: 'permission-denied' });
   await assign('bea', '');
@@ -193,6 +240,14 @@ test('dos identidades consultan campañas existentes únicamente con su vínculo
         'test',
       );
     await assertSucceeds(upload('admin', 'admin'));
+    await assertFails(
+      getBytes(
+        ref(
+          env.authenticatedContext('admin', { role: 'admin' }).storage(),
+          'kam-audience-cache/3365/raw.json.gz',
+        ),
+      ),
+    );
     await assertFails(upload('bea', 'kam'));
     await db.doc('users/ana').set({ role: 'kam' });
     await assertFails(upload('ana', 'admin'));

@@ -94,6 +94,8 @@ export function groupCampaigns(
     support: string;
     creativityId: string;
     period: string;
+    periodStart: string;
+    periodEnd: string;
     lines: Line[];
     commercials?: string[];
   }
@@ -129,6 +131,8 @@ export function groupCampaigns(
       support: item.supportLabel,
       creativityId: item.creativityId,
       period: item.periodLabel,
+      periodStart: item.periodStart,
+      periodEnd: item.periodEnd,
       lines: [],
     };
     if (includeCommercial) {
@@ -154,4 +158,48 @@ export function groupCampaigns(
       a.number.localeCompare(b.number, 'es', { numeric: true }) ||
       a.period.localeCompare(b.period),
   );
+}
+
+type CampaignCard = ReturnType<typeof groupCampaigns>[number];
+
+export function audiencePeriods(
+  card: CampaignCard,
+  cards: readonly CampaignCard[],
+) {
+  const sameCreative = card.creativityId
+    ? cards.filter(
+        (entry) =>
+          entry.number === card.number &&
+          nameKey(entry.client) === nameKey(card.client) &&
+          entry.creativityId === card.creativityId,
+      )
+    : [card];
+  const sorted = sameCreative
+    .filter(
+      ({ periodStart, periodEnd }) =>
+        /^\d{4}-\d{2}-\d{2}$/.test(periodStart) &&
+        /^\d{4}-\d{2}-\d{2}$/.test(periodEnd) &&
+        periodStart <= periodEnd,
+    )
+    .sort((a, b) => a.periodStart.localeCompare(b.periodStart));
+  let run: CampaignCard[] = [];
+  let end = '';
+  for (const next of sorted) {
+    const dayBefore = new Date(Date.parse(next.periodStart) - 86_400_000);
+    if (!Number.isFinite(dayBefore.getTime())) continue;
+    if (run.length && dayBefore.toISOString().slice(0, 10) > end) {
+      if (run.some((entry) => entry.id === card.id)) break;
+      run = [];
+      end = '';
+    }
+    run.push(next);
+    if (next.periodEnd > end) end = next.periodEnd;
+  }
+  return run.some((entry) => entry.id === card.id)
+    ? run.map(({ periodStart: start, periodEnd: end, period: label }) => ({
+        start,
+        end,
+        label,
+      }))
+    : [];
 }

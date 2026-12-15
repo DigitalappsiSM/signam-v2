@@ -1615,12 +1615,17 @@ por cuenta KAM y su vínculo verificado.
 Campañas KAM y Mis campañas consultan ventanas activas de Mupi Digital de
 Chedraui (retailerCode CHEDRAUI, supportCode MUPI_DIGITAL). La restricción
 también aplica al detalle, al vínculo de Ekon y a la descarga del PDF. Para
-la cuenta KAM se muestran los datos que identifican el informe y el estado
-de disponibilidad del PDF. Los checks operativos se devuelven al administrador.
+la cuenta KAM se muestran los datos que identifican el informe y la descarga
+a demanda. Los checks operativos se devuelven al administrador.
 
-El control de publicación de audiencia vive en kamAudienceReports/{id}, con
-published y la generación de Storage del archivo
-kam-audience-reports/{id}.pdf. Solo el generador de servidor publica esa
-referencia a una versión ya escrita del PDF. La callable vuelve a comprobar
-alcance y asignación antes de entregar el archivo de hasta 5 MiB. Los usuarios
-no escriben el manifiesto ni leen esos archivos directamente desde Storage.
+Al pulsar Descargar PDF de audiencia, la callable valida el alcance, resuelve
+el circuito de 15 sucursales por Box ID en Grassfish y pide los 10 flujos
+acordados de la red Quividi 3365. Las series de Quividi se guardan en caché
+privada de Storage. La callable vuelve a verificar los permisos antes de
+entregar únicamente el PDF de hasta 5 MiB. No depende de publicación previa.
+
+El informe usa las reglas de cálculo del PDF de Liverpool. Para Chedraui se
+aplica 06:00–22:00 CDMX. Las estimaciones incluyen las tiendas sin flujo del
+circuito en días completos. El día de consulta en curso incluye solo medición
+disponible y su hora de corte. Catorcenas contiguas con el mismo cliente,
+campaña y creatividad comparten informe y muestran sus subtotales.

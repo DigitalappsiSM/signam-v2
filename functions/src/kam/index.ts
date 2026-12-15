@@ -1,13 +1,15 @@
 import { requireCurrentWorkspaceAccount } from '../workspaceAccess';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
-import { getStorage } from 'firebase-admin/storage';
+import { logger } from 'firebase-functions';
+import { audienceSecrets, generateAudiencePdf } from './audience';
 import {
   onCall,
   HttpsError,
   type CallableRequest,
 } from 'firebase-functions/v2/https';
 import {
+  audiencePeriods,
   digest,
   groupCampaigns,
   nameKey,
@@ -28,7 +30,6 @@ function requireRole(request: CallableRequest, role: 'admin' | 'kam') {
 
 const RETAILER = 'CHEDRAUI';
 const SUPPORT = 'MUPI_DIGITAL';
-const AUDIENCE_REPORTS = 'kamAudienceReports';
 const MAX_PDF_BYTES = 5 * 1024 * 1024;
 
 async function placements(mupiChedrauiOnly = false): Promise<Placement[]> {
@@ -230,86 +231,67 @@ async function campaignCards(request: CallableRequest) {
         'not-found',
         'Campaña no disponible para esta cuenta.',
       );
-    return { admin, cards: [card] };
+    return { admin, cards: [card], periods: audiencePeriods(card, cards) };
   }
   return { admin, cards };
 }
 
 export const campaigns = onCall(async (request) => {
   const { admin, cards } = await campaignCards(request);
-  const reports = getFirestore().collection(AUDIENCE_REPORTS);
-  const available = new Set<string>();
-  for (let offset = 0; offset < cards.length; offset += 100) {
-    const docs = await getFirestore().getAll(
-      ...cards.slice(offset, offset + 100).map((card) => reports.doc(card.id)),
-      { fieldMask: ['published'] },
-    );
-    for (const doc of docs) {
-      if (doc.get('published') === true) available.add(doc.id);
-    }
-  }
   return {
     campaigns: cards.map(({ lines, ...card }) => ({
       ...card,
       ...(admin ? { lines } : {}),
-      pdfAvailable: available.has(card.id),
     })),
   };
 });
 
-export const downloadPdf = onCall(async (request) => {
-  if (
-    typeof request.data?.id !== 'string' ||
-    !/^[a-f0-9]{64}$/.test(request.data.id)
-  )
-    throw new HttpsError(
-      'invalid-argument',
-      'Identificador de campaña inválido.',
-    );
-  const {
-    cards: [card],
-  } = await campaignCards(request);
-  const ref = getFirestore().collection(AUDIENCE_REPORTS).doc(card!.id);
-  const report = await ref.get();
-  if (report.get('published') !== true)
-    throw new HttpsError(
-      'not-found',
-      'El informe de audiencia aún no está disponible.',
-    );
-  const generation = report.get('generation');
-  if (typeof generation !== 'string' || !/^\d+$/.test(generation))
-    throw new HttpsError(
-      'failed-precondition',
-      'El informe de audiencia debe generarse de nuevo.',
-    );
-
-  const file = getStorage()
-    .bucket()
-    .file(`kam-audience-reports/${card!.id}.pdf`, { generation });
-  try {
-    const [metadata] = await file.getMetadata();
-    const size = Number(metadata.size);
+export const downloadPdf = onCall(
+  { timeoutSeconds: 540, memory: '512MiB', secrets: audienceSecrets },
+  async (request) => {
     if (
-      metadata.contentType !== 'application/pdf' ||
-      !(size > 0 && size <= MAX_PDF_BYTES)
-    )
+      typeof request.data?.id !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(request.data.id)
+    ) {
       throw new HttpsError(
-        'failed-precondition',
-        'El archivo de audiencia no es un PDF válido para descarga.',
+        'invalid-argument',
+        'Identificador de campaña inválido.',
       );
-    const [pdf] = await file.download();
-    if (pdf.subarray(0, 5).toString('ascii') !== '%PDF-')
+    }
+    const {
+      cards: [card],
+      periods,
+    } = await campaignCards(request);
+    try {
+      const pdf = await generateAudiencePdf({
+        id: card!.id,
+        name:
+          [card!.advertiser || card!.client, card!.product]
+            .filter(Boolean)
+            .join(' · ') || `Campaña ${card!.number}`,
+        periods: periods ?? [],
+      });
+      const current = await campaignCards(request);
+      if (JSON.stringify(current.periods) !== JSON.stringify(periods)) {
+        throw new HttpsError(
+          'failed-precondition',
+          'La vigencia cambió mientras se generaba el informe. Vuelve a solicitarlo.',
+        );
+      }
+      if (!pdf.length || pdf.length > MAX_PDF_BYTES) {
+        throw new HttpsError(
+          'failed-precondition',
+          'El PDF excede el tamaño de descarga permitido.',
+        );
+      }
+      return { pdf: pdf.toString('base64') };
+    } catch (error) {
+      if (error instanceof HttpsError) throw error;
+      logger.error('Error al generar el PDF de audiencia de Chedraui', error);
       throw new HttpsError(
-        'failed-precondition',
-        'El archivo de audiencia no es un PDF válido para descarga.',
+        'unavailable',
+        'No se pudo generar el PDF de audiencia. Inténtalo de nuevo.',
       );
-    return { pdf: pdf.toString('base64') };
-  } catch (error) {
-    if ((error as { code?: unknown }).code === 404)
-      throw new HttpsError(
-        'not-found',
-        'El informe de audiencia aún no está disponible.',
-      );
-    throw error;
-  }
-});
+    }
+  },
+);
