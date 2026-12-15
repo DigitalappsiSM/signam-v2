@@ -466,25 +466,21 @@ interface UnitAverage {
  * Base del promedio propio: totales de la franja de sus días completos (12
  * horas medidas); si no tiene ninguno, de sus días con alguna hora medida.
  */
-function unitAverage(values: HourValues): UnitAverage | null {
+function unitAverage(
+  values: HourValues,
+  hoursPerDay: number,
+): UnitAverage | null {
   const complete = new Map<string, Metrics>();
   const measured = new Map<string, Metrics>();
   for (const [date, hours] of values) {
     if (hours.size === 0) continue;
     const total = Array.from(hours.values()).reduce(add, ZERO);
     measured.set(date, total);
-    if (hours.size >= BRAND_OPERATIONAL_HOURS) complete.set(date, total);
+    if (hours.size >= hoursPerDay) complete.set(date, total);
   }
   if (complete.size > 0) return { basis: complete, kind: 'complete-days' };
   if (measured.size > 0) return { basis: measured, kind: 'measured-days' };
   return null;
-}
-
-function operationalHours(): number[] {
-  return Array.from(
-    { length: BRAND_OPERATIONAL_HOURS },
-    (_, index) => BRAND_OPERATIONAL_START_HOUR + index,
-  );
 }
 
 function setHour(
@@ -519,7 +515,8 @@ function hourPairs(
   for (const row of report.supportHours) {
     if (!dates.has(row.date)) continue;
     if (
-      row.hour < BRAND_OPERATIONAL_START_HOUR ||
+      row.hour <
+        (report.operationalStartHour ?? BRAND_OPERATIONAL_START_HOUR) ||
       row.hour >= BRAND_OPERATIONAL_END_HOUR
     ) {
       continue;
@@ -565,23 +562,24 @@ function pairFactor(pair: HourPair): number {
 function singleUnitHourFills(
   pair: HourPair,
   dates: readonly string[],
+  hours: readonly number[],
 ): BrandGapFillEntry[] {
   const values: HourValues = new Map();
   for (const row of pair.rows) {
     if (row.status === 'missing') continue;
     setHour(values, row.date, row.hour, rowMetrics(row));
   }
-  const average = unitAverage(values);
+  const average = unitAverage(values, hours.length);
   if (!average) return [];
   const fills: BrandGapFillEntry[] = [];
   for (const date of dates) {
     const measuredHours = values.get(date)?.size ?? 0;
-    const missingHours = BRAND_OPERATIONAL_HOURS - measuredHours;
+    const missingHours = hours.length - measuredHours;
     if (missingHours <= 0) continue;
     const own = ownAverage(date, average.basis);
     if (!own) continue;
     const measured = values.get(date);
-    const perHour = own.value.publishedOts / BRAND_OPERATIONAL_HOURS;
+    const perHour = own.value.publishedOts / hours.length;
     fills.push({
       date,
       storeNumber: pair.storeNumber,
@@ -594,11 +592,11 @@ function singleUnitHourFills(
       basisDays: own.basisDays,
       basisKind: average.kind,
       missingHours,
-      hourlyOts: operationalHours()
+      hourlyOts: hours
         .filter((hour) => !measured?.has(hour))
         .map((hour) => ({ hour, publishedOts: perHour })),
       sourceLocationName: '',
-      ...scale(own.value, missingHours / BRAND_OPERATIONAL_HOURS),
+      ...scale(own.value, missingHours / hours.length),
     });
   }
   return fills;
@@ -622,6 +620,7 @@ function multiCameraHourFills(
   pair: HourPair,
   cameraDays: readonly QuividiCameraDay[],
   dates: readonly string[],
+  hours: readonly number[],
 ): BrandGapFillEntry[] {
   const names = new Map<number, string>();
   for (const camera of cameraDays) {
@@ -652,7 +651,8 @@ function multiCameraHourFills(
       measuredAt.set(slot, list);
     }
   }
-  for (const unit of units.values()) unit.average = unitAverage(unit.values);
+  for (const unit of units.values())
+    unit.average = unitAverage(unit.values, hours.length);
 
   const factor = pairFactor(pair);
   const rawKeys = ['ots', 'effectiveOts', 'watchers'] as const;
@@ -683,12 +683,9 @@ function multiCameraHourFills(
     for (const unit of units.values()) {
       const own = unit.average ? ownAverage(date, unit.average.basis) : null;
       if (!own) continue;
-      perHour.set(
-        unit.locationId,
-        scale(own.value, 1 / BRAND_OPERATIONAL_HOURS),
-      );
+      perHour.set(unit.locationId, scale(own.value, 1 / hours.length));
     }
-    for (const hour of operationalHours()) {
+    for (const hour of hours) {
       const measured =
         measuredAt.get(`${date}|${hour}`) ?? new Map<number, Metrics>();
       const estimated = new Map<number, Metrics>();
@@ -757,10 +754,7 @@ function multiCameraHourFills(
         date,
         locationId: unit.locationId,
         locationName: unit.name,
-        reason:
-          missingHours >= BRAND_OPERATIONAL_HOURS
-            ? 'missing-day'
-            : 'missing-hours',
+        reason: missingHours >= hours.length ? 'missing-day' : 'missing-hours',
         method: own.method,
         basisDays: own.basisDays,
         basisKind: unit.average.kind,
@@ -796,7 +790,7 @@ function multiCameraHourFills(
           method: 'sister-face-copy',
           basisDays: 0,
           basisKind: 'measured-days',
-          missingHours: BRAND_OPERATIONAL_HOURS,
+          missingHours: hours.length,
           hourlyOts: Array.from(
             sisterHourly.get(date) ?? new Map<number, number>(),
             ([hour, ots]) => ({ hour, publishedOts: ots * factor }),
@@ -830,13 +824,18 @@ function hourLevelFills(
 ): BrandGapFillEntry[] {
   const partial = report.partialDate ?? null;
   const dates = grid.filter((date) => date !== partial);
+  const start = report.operationalStartHour ?? BRAND_OPERATIONAL_START_HOUR;
+  const hours = Array.from(
+    { length: BRAND_OPERATIONAL_END_HOUR - start },
+    (_, index) => start + index,
+  );
   const pairs = hourPairs(report, new Set(dates));
   const fills: BrandGapFillEntry[] = [];
   for (const [key, pair] of pairs) {
     fills.push(
       ...(pair.multiCamera
-        ? multiCameraHourFills(pair, camerasByPair.get(key) ?? [], dates)
-        : singleUnitHourFills(pair, dates)),
+        ? multiCameraHourFills(pair, camerasByPair.get(key) ?? [], dates, hours)
+        : singleUnitHourFills(pair, dates, hours)),
     );
   }
   return fills;

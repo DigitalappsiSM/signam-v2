@@ -1562,7 +1562,8 @@ export function brandOperationalSupportDays(
 ): QuividiSupportDay[] {
   const inWindow = report.supportHours.filter(
     (row) =>
-      row.hour >= BRAND_OPERATIONAL_START_HOUR &&
+      row.hour >=
+        (report.operationalStartHour ?? BRAND_OPERATIONAL_START_HOUR) &&
       row.hour < BRAND_OPERATIONAL_END_HOUR,
   );
 
@@ -1667,7 +1668,8 @@ export function brandOperationalCameraDays(
     if (!row.cameraReadings) continue;
     pairs.add(pairKey(row));
     if (
-      row.hour < BRAND_OPERATIONAL_START_HOUR ||
+      row.hour <
+        (report.operationalStartHour ?? BRAND_OPERATIONAL_START_HOUR) ||
       row.hour >= BRAND_OPERATIONAL_END_HOUR
     ) {
       continue;
@@ -1723,7 +1725,8 @@ export function brandHourlyDistribution(
   report: QuividiCampaignReport,
 ): BrandHourlyPoint[] {
   const inWindow = (hour: number) =>
-    hour >= BRAND_OPERATIONAL_START_HOUR && hour < BRAND_OPERATIONAL_END_HOUR;
+    hour >= (report.operationalStartHour ?? BRAND_OPERATIONAL_START_HOUR) &&
+    hour < BRAND_OPERATIONAL_END_HOUR;
   const dates = new Set(brandGridDates(report));
   if (report.partialDate) dates.add(report.partialDate);
   const measured = report.supportHours.filter(

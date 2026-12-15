@@ -88,7 +88,10 @@ export function text(
 ): void {
   const color = options.color ?? NAVY;
   const align = options.align ?? 'left';
-  doc.setFont('helvetica', options.bold ? 'bold' : 'normal');
+  doc.setFont(
+    doc.getFontList().Roboto ? 'Roboto' : 'helvetica',
+    options.bold ? 'bold' : 'normal',
+  );
   doc.setFontSize(pt(options.size ?? 12));
   doc.setTextColor(color[0], color[1], color[2]);
 
@@ -119,7 +122,10 @@ export function paragraph(
   const size = options.size ?? 11;
   const color = options.color ?? MUTED;
   const lineHeight = options.lineHeight ?? size * 1.55;
-  doc.setFont('helvetica', options.bold ? 'bold' : 'normal');
+  doc.setFont(
+    doc.getFontList().Roboto ? 'Roboto' : 'helvetica',
+    options.bold ? 'bold' : 'normal',
+  );
   doc.setFontSize(pt(size));
   doc.setTextColor(color[0], color[1], color[2]);
   const lines = doc.splitTextToSize(value, u(width)) as string[];
@@ -141,7 +147,10 @@ export function textWidth(
   size: number,
   bold = false,
 ): number {
-  doc.setFont('helvetica', bold ? 'bold' : 'normal');
+  doc.setFont(
+    doc.getFontList().Roboto ? 'Roboto' : 'helvetica',
+    bold ? 'bold' : 'normal',
+  );
   doc.setFontSize(pt(size));
   return (doc.getTextWidth(value) * CANVAS_W) / PAGE_W_MM;
 }

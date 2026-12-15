@@ -246,15 +246,11 @@ function AudienceDownload({ card }: { card: KamCampaign }) {
       <button
         type="button"
         className="btn btn-secondary"
-        disabled={!card.pdfAvailable || busy}
+        disabled={busy}
         onClick={() => void download()}
       >
         <Icon name="download" width={18} height={18} />
-        {busy
-          ? 'Descargando…'
-          : card.pdfAvailable
-            ? 'Descargar PDF de audiencia'
-            : 'PDF de audiencia pendiente'}
+        {busy ? 'Generando PDF…' : 'Descargar PDF de audiencia'}
       </button>
       {error && <p role="alert">{error}</p>}
     </div>

@@ -286,12 +286,12 @@ export function measurementCutoff(
   startDate: string,
   scheduledEndDate: string,
   now: number,
+  startHour = OPERATIONAL_START_HOUR,
 ): MeasurementCutoff {
   const clock = mexicoClock(now);
   const operating =
-    clock.hour >= OPERATIONAL_START_HOUR && clock.hour < OPERATIONAL_END_HOUR;
-  const cutoff =
-    clock.hour < OPERATIONAL_START_HOUR ? previousDate(clock.date) : clock.date;
+    clock.hour >= startHour && clock.hour < OPERATIONAL_END_HOUR;
+  const cutoff = clock.hour < startHour ? previousDate(clock.date) : clock.date;
   const endDate = scheduledEndDate < cutoff ? scheduledEndDate : cutoff;
   if (endDate < startDate) {
     return { measuredEndDate: null, partialDate: null, partialUntil: null };
@@ -519,11 +519,17 @@ export function snapshotIsFresh(
   now: number,
 ): boolean {
   const saved = measurementCutoff(startDate, endDate, generatedAt);
-  const savedLiveDay = saved.measuredEndDate !== null &&
+  const savedLiveDay =
+    saved.measuredEndDate !== null &&
     saved.measuredEndDate > lastCompleteMexicoDate(generatedAt);
   // The 22:00 operational cutoff is still provisional source data until D-1 is ingested.
-  if (savedLiveDay && saved.measuredEndDate! <= lastCompleteMexicoDate(now)) return false;
-  if (saved.measuredEndDate === endDate && saved.partialDate === null && !savedLiveDay) {
+  if (savedLiveDay && saved.measuredEndDate! <= lastCompleteMexicoDate(now))
+    return false;
+  if (
+    saved.measuredEndDate === endDate &&
+    saved.partialDate === null &&
+    !savedLiveDay
+  ) {
     return true;
   }
   const current = measurementCutoff(startDate, endDate, now);

@@ -80,6 +80,11 @@ interface PdfAssets {
   logo: string | null;
   cover: string | null;
   closing: string | null;
+  fonts?: { normal: string; bold: string };
+}
+
+function brandAccent(doc: jsPDF) {
+  return doc.getFontList().Roboto ? BLUE : PINK;
 }
 
 async function assetDataUrl(path: string): Promise<string | null> {
@@ -202,7 +207,7 @@ function pageHeader(
   text(doc, report.campaignName.toUpperCase(), CANVAS_W - M, 32, {
     size: 10,
     bold: true,
-    color: PINK,
+    color: brandAccent(doc),
     align: 'right',
     tracking: 1.6,
   });
@@ -259,16 +264,16 @@ type IconFn = (
 
 /** Barra rosa, rótulo de sección y un icono pequeño de apoyo. */
 function eyebrow(doc: jsPDF, label: string, y: number, icon?: IconFn): void {
-  block(doc, M, y, 20, 4, PINK);
+  block(doc, M, y, 20, 4, brandAccent(doc));
   text(doc, label, M + 30, y + 7, {
     size: 9.5,
     bold: true,
-    color: PINK,
+    color: brandAccent(doc),
     tracking: 1.4,
   });
   if (icon) {
     const labelW = textWidth(doc, label, 9.5, true) + label.length * 1.4;
-    icon(doc, M + 30 + labelW + 10, y - 3, 13, PINK);
+    icon(doc, M + 30 + labelW + 10, y - 3, 13, brandAccent(doc));
   }
 }
 
@@ -291,11 +296,11 @@ function coverPage(
   const daily = brandDaily(report);
 
   logo(doc, assets, M, 24, 28);
-  block(doc, CANVAS_W - M - 26, 24, 26, 3, PINK);
+  block(doc, CANVAS_W - M - 26, 24, 26, 3, brandAccent(doc));
   text(doc, 'REPORTE DE CAMPAÑA', CANVAS_W - M, 40, {
     size: 9,
     bold: true,
-    color: PINK,
+    color: brandAccent(doc),
     align: 'right',
     tracking: 2.2,
   });
@@ -359,7 +364,7 @@ function coverPage(
   } else {
     block(doc, PHOTO_X, BODY_TOP, PHOTO_W, CANVAS_H - BODY_TOP, NAVY);
   }
-  block(doc, PHOTO_X + 36, CANVAS_H - 90, 30, 3, PINK);
+  block(doc, PHOTO_X + 36, CANVAS_H - 90, 30, 3, brandAccent(doc));
   text(doc, 'AUDIENCIAS REALES.', PHOTO_X + 36, CANVAS_H - 62, {
     size: 12,
     bold: true,
@@ -374,7 +379,7 @@ function coverPage(
   });
 
   // Columna de datos.
-  block(doc, M, 100, 22, 4, PINK);
+  block(doc, M, 100, 22, 4, brandAccent(doc));
   text(doc, 'AUDIENCIA MEDIDA EN PUNTO DE VENTA', M, 122, {
     size: 10,
     bold: true,
@@ -410,7 +415,7 @@ function coverPage(
       BLUE,
     );
   }
-  block(doc, M, 306, 20, 3, PINK);
+  block(doc, M, 306, 20, 3, brandAccent(doc));
   text(doc, 'IMPACTOS DE CAMPAÑA', M + 30, 314, {
     size: 10.5,
     bold: true,
@@ -441,7 +446,7 @@ function coverPage(
     text(doc, value, x, statsY + 44, {
       size: valueSize,
       bold: true,
-      color: accent === PINK ? PINK : NAVY,
+      color: accent === brandAccent(doc) ? brandAccent(doc) : NAVY,
     });
     text(doc, label, x, statsY + 58, {
       size: 8.5,
@@ -534,19 +539,19 @@ function drawEvolutionChart(
       y + chartH - barH,
       barW,
       Math.max(1, barH),
-      isPeak ? PINK : BLUE,
+      isPeak ? brandAccent(doc) : BLUE,
     );
     text(doc, compact(point.value), barX + barW / 2, y + chartH - barH - 6, {
       size: 8.5,
       bold: isPeak,
-      color: isPeak ? PINK : NAVY,
+      color: isPeak ? brandAccent(doc) : NAVY,
       align: 'center',
     });
     if (point.top) {
       text(doc, point.top, barX + barW / 2, y + chartH + 16, {
         size: 8.5,
         bold: isPeak,
-        color: isPeak ? PINK : NAVY,
+        color: isPeak ? brandAccent(doc) : NAVY,
         align: 'center',
       });
     }
@@ -555,7 +560,7 @@ function drawEvolutionChart(
       point.bottom,
       barX + barW / 2,
       y + chartH + (point.top ? 28 : 16),
-      { size: 7.5, color: isPeak ? PINK : MUTED, align: 'center' },
+      { size: 7.5, color: isPeak ? brandAccent(doc) : MUTED, align: 'center' },
     );
     if (point.note) {
       // El día incompleto siempre es el último: se alinea a la derecha de su
@@ -703,7 +708,7 @@ function evolutionPage(
   conclusions.forEach(([value, label], index) => {
     const x = M + index * colW;
     if (index > 0) block(doc, x - 12, rowY - 4, 1, 46, HAIR);
-    const accent = label.startsWith('DÍA PICO') ? PINK : BLUE;
+    const accent = label.startsWith('DÍA PICO') ? brandAccent(doc) : BLUE;
     text(doc, value, x, rowY + 22, { size: 21, bold: true, color: NAVY });
     text(doc, label, x, rowY + 36, {
       size: 8.5,
@@ -712,6 +717,46 @@ function evolutionPage(
       tracking: 0.8,
     });
   });
+
+  const periods =
+    report.campaignPeriods?.filter(({ start }) =>
+      daily.some((point) => point.date >= start),
+    ) ?? [];
+  for (
+    let offset = 0;
+    periods.length > 1 && offset < periods.length;
+    offset += 4
+  ) {
+    if (offset > 0) {
+      doc.addPage();
+      pageHeader(doc, assets, report);
+    }
+    const top = offset === 0 ? 597 : 148;
+    text(doc, 'IMPACTOS POR CATORCENA', M, top, {
+      size: 12,
+      bold: true,
+      color: BLUE,
+    });
+    periods
+      .slice(offset, offset + 4)
+      .forEach(({ start, end, label }, index) => {
+        const rows = daily.filter(({ date }) => date >= start && date <= end);
+        const impacts = rows.reduce(
+          (sum, point) => sum + point.estimatedOts,
+          0,
+        );
+        const x = M + (index * CONTENT_W) / 4;
+        text(doc, label, x, top + 27, { size: 11, color: MUTED });
+        text(doc, formatCount(impacts), x, top + 54, { size: 21, bold: true });
+        text(
+          doc,
+          `${shortCivilDate(start)}–${shortCivilDate(end)} · ${rows.length} días al corte`,
+          x,
+          top + 75,
+          { size: 10, color: MUTED },
+        );
+      });
+  }
 
   pageFooter(
     doc,
@@ -783,7 +828,7 @@ function audiencePage(
   const maleTotal = shareFor('Masculino');
   const unknownTotal = shareFor('Desconocido');
   const headline: Array<[string, string, readonly [number, number, number]]> = [
-    [formatPercent(femaleTotal, 0), 'MUJERES', PINK],
+    [formatPercent(femaleTotal, 0), 'MUJERES', brandAccent(doc)],
     [formatPercent(maleTotal, 0), 'HOMBRES', BLUE],
     [formatPercent(unknownTotal, 0), 'NO IDENTIF.', GRAY_DARK],
   ];
@@ -816,7 +861,7 @@ function audiencePage(
   text(doc, 'MUJERES', axis - labelHalf - 8, 158, {
     size: 9,
     bold: true,
-    color: PINK,
+    color: brandAccent(doc),
     align: 'right',
     tracking: 1.2,
   });
@@ -839,7 +884,14 @@ function audiencePage(
       const femaleW = (row.female / peak) * maxBar;
       const maleW = (row.male / peak) * maxBar;
       if (femaleW > 0)
-        block(doc, axis - labelHalf - femaleW, y, femaleW, 24, PINK);
+        block(
+          doc,
+          axis - labelHalf - femaleW,
+          y,
+          femaleW,
+          24,
+          brandAccent(doc),
+        );
       if (maleW > 0) block(doc, axis + labelHalf, y, maleW, 24, BLUE);
       text(
         doc,
@@ -918,8 +970,8 @@ function audiencePage(
       chartY,
       chartW,
       chartH,
-      PINK,
-      PINK,
+      brandAccent(doc),
+      brandAccent(doc),
       domain,
     );
     const last = genderPoints[genderPoints.length - 1]!;
@@ -928,7 +980,7 @@ function audiencePage(
       `${formatPercent(last.female, 0)} mujeres`,
       chartX + chartW + 14,
       chartY + 24,
-      { size: 10.5, bold: true, color: PINK },
+      { size: 10.5, bold: true, color: brandAccent(doc) },
     );
     text(
       doc,
@@ -995,7 +1047,7 @@ function drawHourlyChart(
       y + h - barH,
       barW,
       Math.max(1, barH),
-      isPeak ? PINK : BLUE,
+      isPeak ? brandAccent(doc) : BLUE,
     );
     text(
       doc,
@@ -1005,7 +1057,7 @@ function drawHourlyChart(
       {
         size: 8.5,
         bold: isPeak,
-        color: isPeak ? PINK : NAVY,
+        color: isPeak ? brandAccent(doc) : NAVY,
         align: 'center',
       },
     );
@@ -1017,7 +1069,7 @@ function drawHourlyChart(
       {
         size: 8,
         bold: isPeak,
-        color: isPeak ? PINK : MUTED,
+        color: isPeak ? brandAccent(doc) : MUTED,
         align: 'center',
       },
     );
@@ -1095,7 +1147,7 @@ function horariosPage(
     text(doc, `${String(peak).padStart(2, '0')}:00 h`, CANVAS_W - M, 108, {
       size: 22,
       bold: true,
-      color: PINK,
+      color: brandAccent(doc),
       align: 'right',
     });
     text(doc, 'HORA DE MAYOR TRÁNSITO', CANVAS_W - M, 122, {
@@ -1190,7 +1242,7 @@ function topStoresPage(
   stores.forEach((store, index) => {
     const rank = index + 1;
     const rowY = bodyTop + index * rowH;
-    const accent = rank === 1 ? PINK : BLUE;
+    const accent = rank === 1 ? brandAccent(doc) : BLUE;
     text(doc, String(rank).padStart(2, '0'), M, rowY + 18, {
       size: 18,
       bold: true,
@@ -1236,12 +1288,12 @@ function topStoresPage(
   text(doc, 'Total de la campaña', M + 46, closeY + 10, {
     size: 12.5,
     bold: true,
-    color: PINK,
+    color: brandAccent(doc),
   });
   text(doc, `${formatCount(top.totalOts)} impactos`, barAreaX, closeY + 10, {
     size: 12.5,
     bold: true,
-    color: PINK,
+    color: brandAccent(doc),
   });
 
   pageFooter(
@@ -1263,11 +1315,11 @@ function closingPage(
 
   const LEFT_W = 615;
 
-  block(doc, M, 90, 20, 4, PINK);
+  block(doc, M, 90, 20, 4, brandAccent(doc));
   text(doc, '05 · CIERRE', M + 30, 97, {
     size: 9.5,
     bold: true,
-    color: PINK,
+    color: brandAccent(doc),
     tracking: 1.4,
   });
   text(doc, 'Cómo aprovechar estos resultados', M, 130, {
@@ -1314,7 +1366,7 @@ function closingPage(
     text(doc, String(index + 1).padStart(2, '0'), M, y + 22, {
       size: 22,
       bold: true,
-      color: PINK,
+      color: brandAccent(doc),
     });
     block(doc, M + 34, y - 4, 1, 54, HAIR);
     text(doc, title, M + 52, y + 8, { size: 13, bold: true, color: NAVY });
@@ -1354,7 +1406,7 @@ function closingPage(
   } else {
     block(doc, PHOTO_X, 0, PHOTO_W, CANVAS_H, NAVY);
   }
-  block(doc, PHOTO_X + 36, 70, 30, 3, PINK);
+  block(doc, PHOTO_X + 36, 70, 30, 3, brandAccent(doc));
   paragraph(
     doc,
     'Medimos lo que pasa frente a la pantalla, no lo que suponemos.',
@@ -1397,13 +1449,162 @@ function closingPage(
   );
 }
 
-/** Genera el informe de audiencia de marca y lo devuelve como Blob. */
-export async function buildQuividiCampaignPdfBlob(
+function chedrauiCover(
+  doc: jsPDF,
   report: QuividiCampaignReport,
-): Promise<Blob> {
+  assets: PdfAssets,
+) {
+  const header = brandHeader(report);
+  const summary = brandCampaignSummary(report);
+  const x = 490;
+  const width = CANVAS_W - M - x;
+  logo(doc, assets, M, 32, 39);
+  text(doc, 'MUPI DIGITAL EXTERIOR', M, 160, {
+    size: 12,
+    bold: true,
+    color: BLUE,
+    tracking: 2,
+  });
+  text(doc, 'Informe de', M, 227, { size: 53, bold: true });
+  text(doc, 'audiencia', M, 281, { size: 53, bold: true });
+  paragraph(doc, report.campaignName, M, 332, 392, {
+    size: 22,
+    bold: true,
+    color: NAVY,
+    lineHeight: 26,
+  });
+  text(
+    doc,
+    `Circuito Chedraui OUT · ${header.totalStores} sucursales`,
+    M,
+    405,
+    { size: 14, color: MUTED },
+  );
+  text(doc, 'IMPACTOS DE CAMPAÑA', M, 484, {
+    size: 11,
+    bold: true,
+    color: BLUE,
+  });
+  text(doc, formatCount(summary.estimatedOts), M, 548, {
+    size: 57,
+    bold: true,
+  });
+  text(doc, 'IMPACTOS PROMEDIO / DÍA COMPLETO', M, 622, {
+    size: 11,
+    bold: true,
+    color: BLUE,
+  });
+  text(doc, formatCount(summary.dailyAverage), M, 672, {
+    size: 38,
+    bold: true,
+  });
+
+  if (assets.cover)
+    photoCover(doc, assets.cover, 'JPEG', x, 136, width, 336, 0.5, 0.52);
+  text(doc, 'Render de ubicación · acceso a Chedraui', x, 496, {
+    size: 11,
+    color: MUTED,
+  });
+  block(doc, x, 533, width, 1, HAIR);
+  text(doc, 'Vigencia de campaña', x, 570, { size: 12, color: MUTED });
+  text(
+    doc,
+    `${formatCivilDate(report.startDate)} — ${formatCivilDate(report.endDate)}`,
+    x,
+    595,
+    { size: 16, bold: true },
+  );
+  const local = new Intl.DateTimeFormat('es-MX', {
+    timeZone: 'America/Mexico_City',
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(report.generatedAt);
+  text(doc, `Consulta · ${local} h CDMX`, x, 643, {
+    size: 13,
+    bold: true,
+    color: BLUE,
+  });
+  const cutoff = report.measuredEndDate
+    ? formatCivilDate(report.measuredEndDate)
+    : '';
+  const partial = report.partialUntil
+    ? `, ${report.partialUntil} h (día parcial)`
+    : '';
+  text(doc, `Datos solicitados hasta el ${cutoff}${partial}`, x, 668, {
+    size: 11,
+    color: MUTED,
+  });
+  pageFooter(
+    doc,
+    doc.getNumberOfPages(),
+    'INFORME DE AUDIENCIA',
+    'Horario de operación · 06:00–22:00 h CDMX',
+  );
+}
+
+function chedrauiClosing(
+  doc: jsPDF,
+  report: QuividiCampaignReport,
+  assets: PdfAssets,
+) {
+  pageHeader(doc, assets, report);
+  text(doc, 'Mupi digital exterior', M, 160, { size: 36, bold: true });
+  text(doc, 'Circuito Chedraui OUT', M, 195, { size: 17, color: MUTED });
+  const coverage = brandCoverage(report);
+  text(doc, String(brandHeader(report).totalStores), M, 285, {
+    size: 54,
+    bold: true,
+  });
+  text(doc, 'SUCURSALES EN EL CIRCUITO', M, 319, {
+    size: 12,
+    bold: true,
+    color: BLUE,
+  });
+  paragraph(
+    doc,
+    'El informe combina medición de video con estimaciones para días completos. Los huecos se estiman con la medición de la propia tienda o con el promedio del formato cuando no hay datos propios.',
+    M,
+    410,
+    465,
+    { size: 15, lineHeight: 23 },
+  );
+  paragraph(
+    doc,
+    'En el día de consulta se incluyen únicamente las mediciones disponibles al corte. El horario de operación es de 06:00 a 22:00 h, Ciudad de México.',
+    M,
+    528,
+    465,
+    { size: 15, lineHeight: 23 },
+  );
+  if (assets.closing)
+    photoCover(doc, assets.closing, 'JPEG', 718, 104, 271, 581);
+  pageFooter(
+    doc,
+    doc.getNumberOfPages(),
+    'CIRCUITO CHEDRAUI OUT',
+    `${formatPercent(coverage.measuredPercent, 0)} de tiendas con flujo vinculado`,
+  );
+}
+
+/** Genera el informe de audiencia de marca y lo devuelve como Blob. */
+export async function renderQuividiCampaignPdf(
+  report: QuividiCampaignReport,
+  assets: PdfAssets,
+): Promise<jsPDF> {
   const { jsPDF: JsPdf } = await import('jspdf');
-  const assets = await loadAssets();
-  const doc = new JsPdf({ unit: 'mm', format: 'a4', orientation: 'landscape' });
+  const doc = new JsPdf({
+    unit: 'mm',
+    format: 'a4',
+    orientation: 'landscape',
+    compress: Boolean(assets.fonts),
+  });
+  if (assets.fonts) {
+    for (const style of ['normal', 'bold'] as const) {
+      const name = `Roboto-${style}.ttf`;
+      doc.addFileToVFS(name, assets.fonts[style]);
+      doc.addFont(name, 'Roboto', style);
+    }
+  }
   doc.setLineWidth(u(0.75));
 
   // El PDF comercial acota OTS a la franja operativa de cara a la
@@ -1415,7 +1616,8 @@ export async function buildQuividiCampaignPdfBlob(
   // se documenta en la hoja «Auditoría de cifras» del Excel.
   const operational = brandGapFilledReport(brandOperationalReport(report));
 
-  coverPage(doc, operational, assets);
+  if (report.retailerLabel) chedrauiCover(doc, operational, assets);
+  else coverPage(doc, operational, assets);
   doc.addPage();
   evolutionPage(doc, operational, assets);
   doc.addPage();
@@ -1425,13 +1627,21 @@ export async function buildQuividiCampaignPdfBlob(
   doc.addPage();
   topStoresPage(doc, operational, assets);
   doc.addPage();
-  closingPage(doc, operational, assets);
+  if (report.retailerLabel) chedrauiClosing(doc, operational, assets);
+  else closingPage(doc, operational, assets);
 
   if (doc.getNumberOfPages() < MIN_PAGE_COUNT) {
     throw new Error(
       `El informe comercial debe contener al menos ${MIN_PAGE_COUNT} páginas.`,
     );
   }
+  return doc;
+}
+
+export async function buildQuividiCampaignPdfBlob(
+  report: QuividiCampaignReport,
+): Promise<Blob> {
+  const doc = await renderQuividiCampaignPdf(report, await loadAssets());
   return doc.output('blob');
 }
 

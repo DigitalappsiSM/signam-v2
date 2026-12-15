@@ -12,7 +12,6 @@ export interface KamCampaign {
   creativityId: string;
   period: string;
   commercials?: string[];
-  pdfAvailable: boolean;
   lines?: {
     lineNumber: string;
     cancelled: boolean;
@@ -24,10 +23,15 @@ export interface KamAdministration {
   bindings: { uid: string; name: string; email: string }[];
   pendingCampaigns: { retailer: string; campaign: string; reason: string }[];
 }
-async function call<T>(name: string, data: object): Promise<T> {
+async function call<T>(
+  name: string,
+  data: object,
+  timeout?: number,
+): Promise<T> {
   const fb = getFirebase();
   if (!fb) throw new Error('Firebase no está configurado.');
-  return (await httpsCallable<object, T>(fb.functions, name)(data)).data;
+  return (await httpsCallable<object, T>(fb.functions, name, { timeout })(data))
+    .data;
 }
 export const getKamCampaigns = (id?: string) =>
   call<{ campaigns: KamCampaign[] }>('kam-campaigns', id ? { id } : {});
@@ -37,7 +41,11 @@ export const setKamBinding = (uid: string, email: string, name: string) =>
   call('kam-bind', { uid, email, name });
 
 export async function downloadKamAudiencePdf(id: string): Promise<Blob> {
-  const { pdf } = await call<{ pdf: string }>('kam-downloadPdf', { id });
+  const { pdf } = await call<{ pdf: string }>(
+    'kam-downloadPdf',
+    { id },
+    550_000,
+  );
   const bytes = Uint8Array.from(atob(pdf), (character) =>
     character.charCodeAt(0),
   );
