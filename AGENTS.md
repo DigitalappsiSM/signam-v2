@@ -1565,9 +1565,11 @@ actualiza también `firestore.rules` / `storage.rules`.
 
 ## Mis campañas y rol KAM
 
-El administrador asigna el rol KAM en Usuarios y permisos y vincula el correo
-verificado al nombre de Comercial de Ekon. Cada nombre admite un solo UID.
-La consulta comprueba el UID, el correo actual y la asignación en cada lectura.
+El administrador asigna el rol KAM en Usuarios y permisos y vincula la cuenta
+activa al nombre de Comercial de Ekon. Cada nombre admite un solo UID. Una vez
+vinculada, la KAM entra a Mis campañas con su correo y contraseña sin confirmar
+un enlace. Cada consulta y descarga comprueba el rol vigente, el UID y que el
+correo de la sesión coincida con el correo actual de Firebase y el vínculo.
 Solo publica campañas digitales activas con un comercial inequívoco en todas
 las líneas del mismo retailer y número de campaña. Las pendientes se consultan
 en administración. Las campañas existentes se resuelven desde la importación
@@ -1610,7 +1612,7 @@ La ruta Campañas KAM permite a administradores consultar las campañas digitale
 activas de todas las cuentas y filtrar por Comercial de Ekon. También muestra
 líneas con asignación pendiente para facilitar su revisión. La callable
 verifica el rol vigente del administrador. Mis campañas conserva la consulta
-por cuenta KAM y su vínculo verificado.
+por cuenta KAM y el vínculo asignado por el administrador.
 
 Campañas KAM y Mis campañas consultan ventanas activas de Mupi Digital de
 Chedraui (retailerCode CHEDRAUI, supportCode MUPI_DIGITAL). La restricción

@@ -1,6 +1,4 @@
 import { useEffect, useState } from 'react';
-import { sendEmailVerification } from 'firebase/auth';
-import { getFirebase } from '@/services/firebase';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { Link, useParams } from 'react-router-dom';
 import { PageHeader } from '@/components/PageHeader';
@@ -14,32 +12,7 @@ import {
 export function KamCampaignsPage() {
   const { campaignKey } = useParams();
   const { user } = useAuth();
-  const [status, setStatus] = useState('');
   const admin = user?.role === 'admin';
-  if (!admin && user?.emailVerified === false) {
-    const verify = async () => {
-      const account = getFirebase()?.auth.currentUser;
-      if (!account || account.uid !== user.uid) return;
-      try {
-        await sendEmailVerification(account);
-        setStatus(
-          'Revisa tu correo, abre el enlace y vuelve a iniciar sesión.',
-        );
-      } catch {
-        setStatus('No se pudo enviar el correo. Inténtalo de nuevo.');
-      }
-    };
-    return (
-      <section className="card">
-        <h2>Verifica tu correo</h2>
-        <p>{user.email}</p>
-        <button onClick={() => void verify()}>
-          Enviar enlace de verificación
-        </button>
-        <p role="status">{status}</p>
-      </section>
-    );
-  }
   return (
     <CampaignResults
       key={campaignKey ?? 'list'}
