@@ -34,7 +34,6 @@ export interface AuthUser {
   /** Rol resuelto desde custom claims; `viewer` por defecto. */
   role: UserRole;
   provisioned?: boolean;
-  emailVerified?: boolean;
 }
 
 export interface AuthContextValue {
@@ -100,7 +99,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           email: fbUser.email,
           displayName: fbUser.displayName,
           role,
-          emailVerified: token.claims.email_verified === true,
           provisioned: isUserRole(token.claims.role),
         });
       } catch (error) {

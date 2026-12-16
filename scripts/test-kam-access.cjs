@@ -15,7 +15,7 @@ const {
 const { ref, uploadString, getBytes } = require('firebase/storage');
 const projectId = 'demo-signam-kam';
 
-test('dos identidades consultan campañas existentes únicamente con su vínculo verificado', async () => {
+test('una KAM sin verificar el correo accede solo a las campañas y PDF de su vínculo de Ekon', async () => {
   for (const key of [
     'FIREBASE_AUTH_EMULATOR_HOST',
     'FIRESTORE_EMULATOR_HOST',
@@ -30,7 +30,11 @@ test('dos identidades consultan campañas existentes únicamente con su vínculo
   const request = (uid, role, data = {}) => ({
     auth: {
       uid,
-      token: { role, email: uid + '@example.test', email_verified: true },
+      token: {
+        role,
+        email: uid + '@example.test',
+        email_verified: uid !== 'ana',
+      },
     },
     data,
   });
@@ -43,7 +47,7 @@ test('dos identidades consultan campañas existentes únicamente con su vínculo
     await auth.createUser({
       uid,
       email: uid + '@example.test',
-      emailVerified: true,
+      emailVerified: uid !== 'ana',
     });
     await auth.setCustomUserClaims(uid, { role });
   }
@@ -91,6 +95,16 @@ test('dos identidades consultan campañas existentes únicamente con su vínculo
   const list = async (uid, data) =>
     (await campaigns.run(request(uid, 'kam', data))).campaigns;
   assert.deepEqual(await list('ana'), []);
+  await assert.rejects(
+    bind.run(
+      request('admin', 'admin', {
+        uid: 'ana',
+        email: 'bea@example.test',
+        name: 'Ana',
+      }),
+    ),
+    { code: 'failed-precondition' },
+  );
   await assign('ana', 'Ana');
   await assert.rejects(assign('bea', 'Ana'), { code: 'already-exists' });
   await assign('bea', 'Bea');
@@ -218,8 +232,19 @@ test('dos identidades consultan campañas existentes únicamente con su vínculo
     code: 'permission-denied',
   });
   assert.equal(exports, exportsAfterAllowedDownloads);
-  await auth.updateUser('ana', { emailVerified: false });
+  await auth.updateUser('ana', { email: 'ana-nuevo@example.test' });
   await assert.rejects(list('ana'), { code: 'permission-denied' });
+  const updatedRequest = request('ana', 'kam', { id: a[0].id });
+  updatedRequest.auth.token.email = 'ana-nuevo@example.test';
+  assert.deepEqual(
+    (await campaigns.run({ ...updatedRequest, data: {} })).campaigns,
+    [],
+  );
+  await assert.rejects(downloadPdf.run(updatedRequest), { code: 'not-found' });
+  await auth.updateUser('ana', { disabled: true });
+  await assert.rejects(downloadPdf.run(updatedRequest), {
+    code: 'permission-denied',
+  });
   await assign('bea', '');
   assert.deepEqual(await list('bea'), []);
   const env = await initializeTestEnvironment({

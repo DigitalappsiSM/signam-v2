@@ -115,13 +115,12 @@ export const bind = onCall(async (request) => {
     key &&
     (!account ||
       account.disabled ||
-      !account.emailVerified ||
       account.customClaims?.role !== 'kam' ||
       account.email?.toLowerCase() !== email.toLowerCase())
   )
     throw new HttpsError(
       'failed-precondition',
-      'Selecciona una cuenta KAM activa con correo verificado.',
+      'Revisa que la cuenta KAM esté activa y que el correo coincida.',
     );
   const db = getFirestore();
   const ref = db.collection('kamBindings').doc(uid);
@@ -163,15 +162,13 @@ async function rowsForKam(request: CallableRequest): Promise<Placement[]> {
   const email = current.email?.toLowerCase();
   if (
     !email ||
-    !current.emailVerified ||
     current.disabled ||
     current.customClaims?.role !== 'kam' ||
-    !auth.token.email_verified ||
     auth.token.email?.toLowerCase() !== email
   )
     throw new HttpsError(
       'permission-denied',
-      'La cuenta necesita un correo verificado.',
+      'Tu sesión ya no coincide con una cuenta KAM activa.',
     );
   if (!binding.exists || binding.get('email') !== email) return [];
   return ownedPlacements(await placements(true), binding.get('nameKey'));
