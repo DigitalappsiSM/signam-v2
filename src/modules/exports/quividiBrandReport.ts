@@ -4,7 +4,7 @@ import {
   type QuividiCampaignReport,
   type QuividiMeasurementStatus,
   type QuividiSupportDay,
-} from '@/domain';
+} from '@/domain/quividi';
 
 /**
  * Capa pura del informe comercial de audiencia.
