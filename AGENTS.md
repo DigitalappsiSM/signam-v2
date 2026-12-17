@@ -1643,3 +1643,10 @@ El Excel de auditoría es exclusivo de administradores y usa la misma medición 
 reglas que el PDF. La hoja «Medición real» detalla las lecturas por tienda y día
 en horario operativo. «Ajustes y conciliación» muestra duplicación, relleno y
 promedio del formato, junto con el total que se publica en la portada.
+
+Las listas de Campañas KAM y Mis campañas usan los filtros compartidos de
+SIGNAM. El mes actual (Ciudad de México) incluye cualquier vigencia que cruce
+el mes. El filtro de catorcena incluye año y fechas. La tabla muestra una fila
+por número de Ekon, cliente, retailer, soporte y catorcena. Si existen varias
+creatividades o líneas pendientes, se elige el registro dentro de la fila.
+La descarga y el seguimiento conservan el identificador del registro elegido.

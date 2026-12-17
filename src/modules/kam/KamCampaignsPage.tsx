@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { Link, useParams } from 'react-router-dom';
 import { PageHeader } from '@/components/PageHeader';
+import { KamCampaignTable } from './KamCampaignTable';
 import { Icon } from '@/components/Icon';
 import {
   downloadKamAudiencePdf,
@@ -25,7 +26,6 @@ export function KamCampaignsPage() {
 
 function CampaignResults({ id, admin }: { id?: string; admin: boolean }) {
   const base = admin ? '/campanas-kam' : '/mis-campanas';
-  const [commercial, setCommercial] = useState<string | null>(null);
   const [campaigns, setCampaigns] = useState<KamCampaign[] | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -41,12 +41,6 @@ function CampaignResults({ id, admin }: { id?: string; admin: boolean }) {
       active = false;
     };
   }, [id]);
-  const commercials = [
-    ...new Set(campaigns?.flatMap((card) => card.commercials ?? [])),
-  ].sort((a, b) => a.localeCompare(b, 'es'));
-  const shown = campaigns?.filter(
-    (card) => commercial === null || card.commercials?.includes(commercial),
-  );
   return (
     <section>
       <PageHeader
@@ -64,40 +58,20 @@ function CampaignResults({ id, admin }: { id?: string; admin: boolean }) {
           </Link>
         </p>
       )}
-      {admin && !id && commercials.length > 0 && (
-        <label>
-          Comercial en Ekon{' '}
-          <select
-            value={commercial === null ? 'all' : 'name:' + commercial}
-            onChange={(event) =>
-              setCommercial(
-                event.target.value === 'all'
-                  ? null
-                  : event.target.value.slice(5),
-              )
-            }
-          >
-            <option value="all">Todos los comerciales</option>
-            {commercials.map((name) => (
-              <option key={name} value={'name:' + name}>
-                {name || 'Sin comercial en Ekon'}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
       {error ? (
         <p role="alert">{error}</p>
-      ) : !shown ? (
+      ) : !campaigns ? (
         <p role="status">Cargando campañas…</p>
-      ) : shown.length === 0 ? (
-        <p>
-          {admin
-            ? 'No hay campañas digitales para mostrar.'
-            : 'Aún no hay campañas asignadas a tu cuenta.'}
-        </p>
+      ) : !id ? (
+        <KamCampaignTable
+          campaigns={campaigns}
+          admin={admin}
+          renderActions={(card) => (
+            <AudienceDownload key={card.id} card={card} admin={admin} />
+          )}
+        />
       ) : (
-        shown.map((card) => (
+        campaigns.map((card) => (
           <article className="card" key={card.id}>
             <h2>
               {card.advertiser || card.client} · {card.number}
@@ -128,57 +102,34 @@ function CampaignResults({ id, admin }: { id?: string; admin: boolean }) {
                   : 'Pendiente de creatividad'}
               </p>
             )}
-            {admin &&
-              (id ? (
-                <table>
-                  <thead>
-                    <tr>
-                      {[
-                        'Línea Ekon',
-                        'Estado',
-                        'Link',
-                        'Validación',
-                        'CMS',
-                      ].map((label) => (
+            {admin && (
+              <table>
+                <thead>
+                  <tr>
+                    {['Línea Ekon', 'Estado', 'Link', 'Validación', 'CMS'].map(
+                      (label) => (
                         <th key={label}>{label}</th>
+                      ),
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {(card.lines ?? []).map((line) => (
+                    <tr key={line.lineNumber}>
+                      <td>{line.lineNumber}</td>
+                      <td>{line.cancelled ? 'Cancelada' : 'Activa'}</td>
+                      {[
+                        line.checks.link,
+                        line.checks.validation,
+                        line.checks.cms,
+                      ].map((checked, i) => (
+                        <td key={i}>{checked ? 'Completo' : 'Pendiente'}</td>
                       ))}
                     </tr>
-                  </thead>
-                  <tbody>
-                    {(card.lines ?? []).map((line) => (
-                      <tr key={line.lineNumber}>
-                        <td>{line.lineNumber}</td>
-                        <td>{line.cancelled ? 'Cancelada' : 'Activa'}</td>
-                        {[
-                          line.checks.link,
-                          line.checks.validation,
-                          line.checks.cms,
-                        ].map((checked, i) => (
-                          <td key={i}>{checked ? 'Completo' : 'Pendiente'}</td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : (
-                <>
-                  <p>
-                    Programación CMS ·{' '}
-                    {
-                      (card.lines ?? []).filter(
-                        (line) => line.checks.cms && !line.cancelled,
-                      ).length
-                    }{' '}
-                    de{' '}
-                    {
-                      (card.lines ?? []).filter((line) => !line.cancelled)
-                        .length
-                    }{' '}
-                    líneas activas
-                  </p>
-                  <Link to={base + '/' + card.id}>Ver seguimiento</Link>
-                </>
-              ))}
+                  ))}
+                </tbody>
+              </table>
+            )}
           </article>
         ))
       )}
