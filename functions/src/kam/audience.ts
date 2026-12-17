@@ -24,7 +24,7 @@ import { buildSupportHours } from '../quividi/hourly';
 import { quividiApiExportSpec } from '../quividi/historyModel';
 import type { EffectiveSupportPair } from '../quividi/effectiveScope';
 import { digest } from './campaigns';
-import { render } from './render.cjs';
+import { render, renderAudit } from './render.cjs';
 
 export const audienceSecrets = [
   defineSecret('QUIVIDI_API_USERNAME'),
@@ -198,11 +198,10 @@ interface AudienceRequest {
   periods: Array<{ start: string; end: string; label: string }>;
 }
 
-export async function generateAudiencePdf({
-  id,
-  name,
-  periods,
-}: AudienceRequest) {
+export async function generateAudienceFile(
+  { id, name, periods }: AudienceRequest,
+  format: 'pdf' | 'xlsx',
+) {
   const now = Date.now();
   // Intervalos de cinco minutos comparten la consulta del día en curso.
   const asOf = Math.floor(now / 300_000) * 300_000;
@@ -282,40 +281,41 @@ export async function generateAudiencePdf({
     );
   }
   const coverage = buildCoverage(pairs);
-  return Buffer.from(
-    await render({
-      schemaVersion: SNAPSHOT_SCHEMA_VERSION,
-      campaignId: id,
-      campaignName: name,
-      campaignPeriods: periods,
-      retailerLabel: 'Chedraui',
-      operationalStartHour: START_HOUR,
-      startDate,
-      endDate,
-      generatedAt: asOf,
-      ...cutoff,
-      scopeOrigins: [
-        {
-          support: SUPPORT,
-          source: 'calendar-full-circuit',
-          pairCount: pairs.length,
-          ekonNumber: null,
-        },
-      ],
-      coverage,
-      storeCoverage: {
-        totalStores: pairs.length,
-        mappedStores: coverage.mappedPairs,
-        percent: (100 * coverage.mappedPairs) / pairs.length,
+  const report = {
+    schemaVersion: SNAPSHOT_SCHEMA_VERSION,
+    campaignId: id,
+    campaignName: name,
+    campaignPeriods: periods,
+    retailerLabel: 'Chedraui',
+    operationalStartHour: START_HOUR,
+    startDate,
+    endDate,
+    generatedAt: asOf,
+    ...cutoff,
+    scopeOrigins: [
+      {
+        support: SUPPORT,
+        source: 'calendar-full-circuit',
+        pairCount: pairs.length,
+        ekonNumber: null,
       },
-      ...buildMeasurementRows(
-        pairs,
-        dates,
-        ots! as OtsExportRow[],
-        viewers! as ViewerExportRow[],
-      ),
-      supportHours,
-      unmappedCameraNames: [],
-    }),
+    ],
+    coverage,
+    storeCoverage: {
+      totalStores: pairs.length,
+      mappedStores: coverage.mappedPairs,
+      percent: (100 * coverage.mappedPairs) / pairs.length,
+    },
+    ...buildMeasurementRows(
+      pairs,
+      dates,
+      ots! as OtsExportRow[],
+      viewers! as ViewerExportRow[],
+    ),
+    supportHours,
+    unmappedCameraNames: [],
+  };
+  return Buffer.from(
+    await (format === 'xlsx' ? renderAudit(report) : render(report)),
   );
 }

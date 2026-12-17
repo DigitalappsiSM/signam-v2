@@ -24,7 +24,12 @@ test('una KAM sin verificar el correo accede solo a las campañas y PDF de su v�
     assert.match(process.env[key] ?? '', /^(127\.0\.0\.1|localhost):\d+$/);
   }
   initializeApp({ projectId, storageBucket: projectId + '.appspot.com' });
-  const { bind, campaigns, downloadPdf } = require('../functions/lib/kam');
+  const {
+    bind,
+    campaigns,
+    downloadPdf,
+    downloadAudit,
+  } = require('../functions/lib/kam');
   const auth = getAuth(),
     db = getFirestore();
   const request = (uid, role, data = {}) => ({
@@ -223,6 +228,34 @@ test('una KAM sin verificar el correo accede solo a las campañas y PDF de su v�
     assert.equal(bytes.subarray(0, 5).toString('ascii'), '%PDF-');
     assert.ok(bytes.includes(Buffer.from('/Count 6')));
   }
+  const { xlsx } = await downloadAudit.run(
+    request('admin', 'admin', { id: a[0].id }),
+  );
+  const { Workbook } = backend('exceljs');
+  const workbook = new Workbook();
+  await workbook.xlsx.load(Buffer.from(xlsx, 'base64'));
+  assert.deepEqual(
+    workbook.worksheets.map(({ name }) => name),
+    ['Medición real', 'Ajustes y conciliación'],
+  );
+  const readings = workbook.worksheets[0];
+  const audit = workbook.worksheets[1];
+  const raw = readings
+    .getColumn(6)
+    .values.slice(7)
+    .reduce((sum, value) => sum + value, 0);
+  const [measured, duplicated, filled, extrapolated, total] = audit
+    .getColumn(2)
+    .values.slice(6, 11);
+  assert.equal(measured, raw);
+  assert.ok(duplicated > 0 && filled > 0 && extrapolated > 0);
+  assert.ok(
+    Math.abs(measured + duplicated + filled + extrapolated - total) < 0.01,
+  );
+  await assert.rejects(
+    downloadAudit.run(request('ana', 'kam', { id: a[0].id })),
+    { code: 'permission-denied' },
+  );
   assert.ok(exports >= 4);
   const exportsAfterAllowedDownloads = exports;
   await assert.rejects(pdf('bea', 'kam', a[0].id), { code: 'not-found' });

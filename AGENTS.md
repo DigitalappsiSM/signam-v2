@@ -1637,3 +1637,9 @@ etiquetas de edad y género directamente desde `@/domain/quividi` evita cargar
 el lector de Excel de la aplicación web al iniciar las funciones. CI comprueba
 el arranque de `lib/index.js` en un directorio aislado con las dependencias de
 producción de `functions`.
+
+El PDF comercial de Chedraui presenta los indicadores del circuito y el corte.
+El Excel de auditoría es exclusivo de administradores y usa la misma medición y
+reglas que el PDF. La hoja «Medición real» detalla las lecturas por tienda y día
+en horario operativo. «Ajustes y conciliación» muestra duplicación, relleno y
+promedio del formato, junto con el total que se publica en la portada.

@@ -51,3 +51,17 @@ export async function downloadKamAudiencePdf(id: string): Promise<Blob> {
   );
   return new Blob([bytes], { type: 'application/pdf' });
 }
+
+export async function downloadKamAudienceAudit(id: string): Promise<Blob> {
+  const { xlsx } = await call<{ xlsx: string }>(
+    'kam-downloadAudit',
+    { id },
+    550_000,
+  );
+  const bytes = Uint8Array.from(atob(xlsx), (character) =>
+    character.charCodeAt(0),
+  );
+  return new Blob([bytes], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+}
