@@ -2,7 +2,7 @@ import { requireCurrentWorkspaceAccount } from '../workspaceAccess';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
-import { audienceSecrets, generateAudiencePdf } from './audience';
+import { audienceSecrets, generateAudienceFile } from './audience';
 import {
   onCall,
   HttpsError,
@@ -30,7 +30,7 @@ function requireRole(request: CallableRequest, role: 'admin' | 'kam') {
 
 const RETAILER = 'CHEDRAUI';
 const SUPPORT = 'MUPI_DIGITAL';
-const MAX_PDF_BYTES = 5 * 1024 * 1024;
+const MAX_DOWNLOAD_BYTES = 5 * 1024 * 1024;
 
 async function placements(mupiChedrauiOnly = false): Promise<Placement[]> {
   const active = getFirestore()
@@ -243,52 +243,62 @@ export const campaigns = onCall(async (request) => {
   };
 });
 
-export const downloadPdf = onCall(
-  { timeoutSeconds: 540, memory: '512MiB', secrets: audienceSecrets },
-  async (request) => {
-    if (
-      typeof request.data?.id !== 'string' ||
-      !/^[a-f0-9]{64}$/.test(request.data.id)
-    ) {
-      throw new HttpsError(
-        'invalid-argument',
-        'Identificador de campaña inválido.',
-      );
-    }
-    const {
-      cards: [card],
-      periods,
-    } = await campaignCards(request);
-    try {
-      const pdf = await generateAudiencePdf({
-        id: card!.id,
-        name:
-          [card!.advertiser || card!.client, card!.product]
-            .filter(Boolean)
-            .join(' · ') || `Campaña ${card!.number}`,
-        periods: periods ?? [],
-      });
-      const current = await campaignCards(request);
-      if (JSON.stringify(current.periods) !== JSON.stringify(periods)) {
+function audienceDownload(format: 'pdf' | 'xlsx') {
+  const label = format === 'pdf' ? 'PDF de audiencia' : 'Excel de auditoría';
+  return onCall(
+    { timeoutSeconds: 540, memory: '512MiB', secrets: audienceSecrets },
+    async (request) => {
+      if (format === 'xlsx') requireRole(request, 'admin');
+      if (
+        typeof request.data?.id !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(request.data.id)
+      ) {
         throw new HttpsError(
-          'failed-precondition',
-          'La vigencia cambió mientras se generaba el informe. Vuelve a solicitarlo.',
+          'invalid-argument',
+          'Identificador de campaña inválido.',
         );
       }
-      if (!pdf.length || pdf.length > MAX_PDF_BYTES) {
+      const {
+        cards: [card],
+        periods,
+      } = await campaignCards(request);
+      try {
+        const file = await generateAudienceFile(
+          {
+            id: card!.id,
+            name:
+              [card!.advertiser || card!.client, card!.product]
+                .filter(Boolean)
+                .join(' · ') || `Campaña ${card!.number}`,
+            periods: periods ?? [],
+          },
+          format,
+        );
+        const current = await campaignCards(request);
+        if (JSON.stringify(current.periods) !== JSON.stringify(periods)) {
+          throw new HttpsError(
+            'failed-precondition',
+            'La vigencia cambió mientras se generaba el informe. Vuelve a solicitarlo.',
+          );
+        }
+        if (!file.length || file.length > MAX_DOWNLOAD_BYTES) {
+          throw new HttpsError(
+            'failed-precondition',
+            `El ${label} excede el tamaño de descarga permitido.`,
+          );
+        }
+        return { [format]: file.toString('base64') };
+      } catch (error) {
+        if (error instanceof HttpsError) throw error;
+        logger.error(`Error al generar el ${label} de Chedraui`, error);
         throw new HttpsError(
-          'failed-precondition',
-          'El PDF excede el tamaño de descarga permitido.',
+          'unavailable',
+          `No se pudo generar el ${label}. Inténtalo de nuevo.`,
         );
       }
-      return { pdf: pdf.toString('base64') };
-    } catch (error) {
-      if (error instanceof HttpsError) throw error;
-      logger.error('Error al generar el PDF de audiencia de Chedraui', error);
-      throw new HttpsError(
-        'unavailable',
-        'No se pudo generar el PDF de audiencia. Inténtalo de nuevo.',
-      );
-    }
-  },
-);
+    },
+  );
+}
+
+export const downloadPdf = audienceDownload('pdf');
+export const downloadAudit = audienceDownload('xlsx');

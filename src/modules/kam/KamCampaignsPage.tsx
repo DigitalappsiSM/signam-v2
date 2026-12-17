@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { Icon } from '@/components/Icon';
 import {
   downloadKamAudiencePdf,
+  downloadKamAudienceAudit,
   getKamCampaigns,
   type KamCampaign,
 } from '@/services/kam';
@@ -119,7 +120,7 @@ function CampaignResults({ id, admin }: { id?: string; admin: boolean }) {
             <p>
               {card.retailer} · {card.support} · {card.period}
             </p>
-            <AudienceDownload card={card} />
+            <AudienceDownload card={card} admin={admin} />
             {admin && (
               <p>
                 {card.creativityId
@@ -185,19 +186,27 @@ function CampaignResults({ id, admin }: { id?: string; admin: boolean }) {
   );
 }
 
-function AudienceDownload({ card }: { card: KamCampaign }) {
-  const [busy, setBusy] = useState(false);
+function AudienceDownload({
+  card,
+  admin,
+}: {
+  card: KamCampaign;
+  admin: boolean;
+}) {
+  const [busy, setBusy] = useState<'pdf' | 'xlsx' | null>(null);
   const [error, setError] = useState('');
-  async function download() {
-    setBusy(true);
+  async function download(format: 'pdf' | 'xlsx') {
+    setBusy(format);
     setError('');
     try {
-      const blob = await downloadKamAudiencePdf(card.id);
+      const blob = await (
+        format === 'xlsx' ? downloadKamAudienceAudit : downloadKamAudiencePdf
+      )(card.id);
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
       link.download =
-        `Audiencia_Chedraui_${card.number}_${card.period}.pdf`.replace(
+        `Audiencia_Chedraui_${card.number}_${card.period}.${format}`.replace(
           /[\\/:*?"<>|]/g,
           '-',
         );
@@ -207,10 +216,10 @@ function AudienceDownload({ card }: { card: KamCampaign }) {
       setError(
         reason instanceof Error
           ? reason.message
-          : 'No se pudo descargar el PDF.',
+          : 'No se pudo descargar el archivo.',
       );
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
@@ -219,12 +228,25 @@ function AudienceDownload({ card }: { card: KamCampaign }) {
       <button
         type="button"
         className="btn btn-secondary"
-        disabled={busy}
-        onClick={() => void download()}
+        disabled={busy !== null}
+        onClick={() => void download('pdf')}
       >
         <Icon name="download" width={18} height={18} />
-        {busy ? 'Generando PDF…' : 'Descargar PDF de audiencia'}
+        {busy === 'pdf' ? 'Generando PDF…' : 'Descargar PDF de audiencia'}
       </button>
+      {admin && (
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={busy !== null}
+          onClick={() => void download('xlsx')}
+        >
+          <Icon name="download" width={18} height={18} />
+          {busy === 'xlsx'
+            ? 'Generando Excel…'
+            : 'Descargar Excel de auditoría'}
+        </button>
+      )}
       {error && <p role="alert">{error}</p>}
     </div>
   );

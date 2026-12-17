@@ -23,3 +23,5 @@ export async function render(
   });
   return doc.output('arraybuffer');
 }
+
+export { renderAudit } from './kam-audit-workbook';

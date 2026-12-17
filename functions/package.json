@@ -15,6 +15,7 @@
     "deploy": "firebase deploy --only functions"
   },
   "dependencies": {
+    "exceljs": "^4.4.0",
     "firebase-admin": "^12.6.0",
     "firebase-functions": "^6.1.0",
     "jspdf": "^2.5.2"

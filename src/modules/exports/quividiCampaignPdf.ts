@@ -762,7 +762,9 @@ function evolutionPage(
     doc,
     doc.getNumberOfPages(),
     'AUDIENCIAS REALES. OPORTUNIDADES REALES.',
-    `${formatPercent(coverage.measuredPercent, 0)} tiendas con cámara · ${formatPercent(coverage.estimatedPercent, 0)} tiendas proyectadas`,
+    report.retailerLabel === 'Chedraui'
+      ? 'Circuito Chedraui OUT'
+      : `${formatPercent(coverage.measuredPercent, 0)} tiendas con cámara · ${formatPercent(coverage.estimatedPercent, 0)} tiendas proyectadas`,
   );
 }
 
@@ -1562,17 +1564,9 @@ function chedrauiClosing(
   });
   paragraph(
     doc,
-    'El informe combina medición de video con estimaciones para días completos. Los huecos se estiman con la medición de la propia tienda o con el promedio del formato cuando no hay datos propios.',
+    'Horario de operación de 06:00 a 22:00 h, Ciudad de México. El periodo y el corte de consulta se indican en la portada.',
     M,
     410,
-    465,
-    { size: 15, lineHeight: 23 },
-  );
-  paragraph(
-    doc,
-    'En el día de consulta se incluyen únicamente las mediciones disponibles al corte. El horario de operación es de 06:00 a 22:00 h, Ciudad de México.',
-    M,
-    528,
     465,
     { size: 15, lineHeight: 23 },
   );
