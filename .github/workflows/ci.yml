@@ -106,3 +106,12 @@ jobs:
       - name: Build de functions
         working-directory: functions
         run: npm run build
+
+      - name: Comprobar arranque aislado de Cloud Functions
+        working-directory: functions
+        run: |
+          runtime=$(mktemp -d)
+          cp -R lib assets package.json package-lock.json "$runtime/"
+          cd "$runtime"
+          npm ci --omit=dev
+          node -e "require('./lib/index.js')"

@@ -1631,3 +1631,9 @@ aplica 06:00–22:00 CDMX. Las estimaciones incluyen las tiendas sin flujo del
 circuito en días completos. El día de consulta en curso incluye solo medición
 disponible y su hora de corte. Catorcenas contiguas con el mismo cliente,
 campaña y creatividad comparten informe y muestran sus subtotales.
+
+El generador de PDF de KAM se empaqueta para Cloud Functions. Importar las
+etiquetas de edad y género directamente desde `@/domain/quividi` evita cargar
+el lector de Excel de la aplicación web al iniciar las funciones. CI comprueba
+el arranque de `lib/index.js` en un directorio aislado con las dependencias de
+producción de `functions`.
