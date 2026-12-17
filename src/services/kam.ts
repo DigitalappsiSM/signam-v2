@@ -11,6 +11,8 @@ export interface KamCampaign {
   support: string;
   creativityId: string;
   period: string;
+  periodStart: string;
+  periodEnd: string;
   commercials?: string[];
   lines?: {
     lineNumber: string;

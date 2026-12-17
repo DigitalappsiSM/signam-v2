@@ -268,7 +268,13 @@ function audienceDownload(format: 'pdf' | 'xlsx') {
             id: card!.id,
             name:
               [card!.advertiser || card!.client, card!.product]
-                .filter(Boolean)
+                .filter(
+                  (value, index, all) =>
+                    value &&
+                    all.findIndex(
+                      (entry) => nameKey(entry ?? '') === nameKey(value),
+                    ) === index,
+                )
                 .join(' · ') || `Campaña ${card!.number}`,
             periods: periods ?? [],
           },

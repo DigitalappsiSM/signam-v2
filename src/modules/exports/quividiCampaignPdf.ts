@@ -1280,11 +1280,18 @@ function topStoresPage(
       closeY + 10,
       { size: 12, color: NAVY },
     );
-    text(doc, `${formatCount(top.restOts)} impactos`, barAreaX, closeY + 10, {
-      size: 12,
-      bold: true,
-      color: NAVY,
-    });
+    text(
+      doc,
+      `${formatCount(top.restOts)} impactos`,
+      CANVAS_W - M,
+      closeY + 10,
+      {
+        align: 'right',
+        size: 12,
+        bold: true,
+        color: NAVY,
+      },
+    );
     closeY += 26;
   }
   text(doc, 'Total de la campaña', M + 46, closeY + 10, {
@@ -1292,11 +1299,18 @@ function topStoresPage(
     bold: true,
     color: brandAccent(doc),
   });
-  text(doc, `${formatCount(top.totalOts)} impactos`, barAreaX, closeY + 10, {
-    size: 12.5,
-    bold: true,
-    color: brandAccent(doc),
-  });
+  text(
+    doc,
+    `${formatCount(top.totalOts)} impactos`,
+    CANVAS_W - M,
+    closeY + 10,
+    {
+      align: 'right',
+      size: 12.5,
+      bold: true,
+      color: brandAccent(doc),
+    },
+  );
 
   pageFooter(
     doc,
@@ -1503,11 +1517,7 @@ function chedrauiCover(
 
   if (assets.cover)
     photoCover(doc, assets.cover, 'JPEG', x, 136, width, 336, 0.5, 0.52);
-  text(doc, 'Render de ubicación · acceso a Chedraui', x, 496, {
-    size: 11,
-    color: MUTED,
-  });
-  block(doc, x, 533, width, 1, HAIR);
+  block(doc, x, 503, width, 1, HAIR);
   text(doc, 'Vigencia de campaña', x, 570, { size: 12, color: MUTED });
   text(
     doc,
