@@ -311,9 +311,20 @@ function cameraLevelFills(
   // Valor final (medido o estimado) de cada cara que reportó alguna vez.
   const finalValue = new Map<number, Map<string, Metrics>>();
 
+  // Primera lectura real de cada cara, antes de la selección de la base del
+  // promedio: `measuredCameras` descarta la parcial de una cara cuando su
+  // hermana estuvo completa ese día, y eso no la vuelve «sin lectura».
+  const firstReading = new Map<number, string>();
+  for (const camera of cameras) {
+    if (camera.status === 'missing' || !grid.includes(camera.date)) continue;
+    const current = firstReading.get(camera.locationId);
+    if (current === undefined || camera.date < current)
+      firstReading.set(camera.locationId, camera.date);
+  }
+
   for (const [locationId, camera] of reporting) {
     const values = new Map(camera.measured);
-    const first = firstMeasuredDate(camera.measured);
+    const first = firstReading.get(locationId) ?? null;
     for (const date of grid) {
       if (camera.measured.has(date)) continue;
       if (first === null || date < first) continue;
