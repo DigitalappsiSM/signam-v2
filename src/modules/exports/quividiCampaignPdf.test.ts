@@ -218,6 +218,7 @@ describe('renderizado del informe', () => {
       'instore-media-color.png',
       'liverpool-mupi-cover.jpg',
       'liverpool-banner-closing.jpg',
+      'chedraui-mupi-closing.jpg',
     ]) {
       files[`/report-assets/${name}`] = readFileSync(
         `public/report-assets/${name}`,

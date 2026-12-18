@@ -1064,7 +1064,9 @@ tres de ellos describían mal el separador de artículos.
   (género + rango de `brandGenderAge`)— calculadas con las mismas funciones que
   Evolución, Audiencia y Horarios, más una franja con sucursales del circuito,
   horario 06:00–22:00 y la sucursal con más impactos (`brandTopStores`); sin
-  dato suficiente la tarjeta lo dice, nunca inventa cifra. La portada presenta la
+  dato suficiente la tarjeta lo dice, nunca inventa cifra. Su foto es
+  `public/report-assets/chedraui-mupi-closing.jpg` (mupi Chedraui con un anuncio
+  ficticio, sin marcas reales); nunca reutiliza la foto de cierre de Liverpool. La portada presenta la
   cifra como `OPORTUNIDADES DE VER · OTS` y no la califica de estimada. A
   partir de la Fase 3 esto se extiende a toda página interior: no hay leyendas
   ni citas que describan el método de extrapolación (por ejemplo «OTS

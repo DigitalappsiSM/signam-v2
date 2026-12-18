@@ -74,6 +74,8 @@ const CONTENT_W = CANVAS_W - M * 2;
 const LOGO_PATH = '/report-assets/instore-media-color.png';
 const COVER_PHOTO_PATH = '/report-assets/liverpool-mupi-cover.jpg';
 const CLOSING_PHOTO_PATH = '/report-assets/liverpool-banner-closing.jpg';
+/** Mupi exterior Chedraui con un anuncio ficticio (ninguna marca real). */
+const CHEDRAUI_CLOSING_PHOTO_PATH = '/report-assets/chedraui-mupi-closing.jpg';
 /** Proporción real del logo (799×108 px), para no deformarlo al escalar. */
 const LOGO_ASPECT = 799 / 108;
 
@@ -81,6 +83,8 @@ interface PdfAssets {
   logo: string | null;
   cover: string | null;
   closing: string | null;
+  /** Foto del cierre Chedraui OUT; sin ella no se usa la de Liverpool. */
+  chedrauiClosing?: string | null;
   fonts?: { normal: string; bold: string };
 }
 
@@ -108,12 +112,13 @@ async function assetDataUrl(path: string): Promise<string | null> {
 }
 
 async function loadAssets(): Promise<PdfAssets> {
-  const [logo, cover, closing] = await Promise.all([
+  const [logo, cover, closing, chedrauiClosing] = await Promise.all([
     assetDataUrl(LOGO_PATH),
     assetDataUrl(COVER_PHOTO_PATH),
     assetDataUrl(CLOSING_PHOTO_PATH),
+    assetDataUrl(CHEDRAUI_CLOSING_PHOTO_PATH),
   ]);
-  return { logo, cover, closing };
+  return { logo, cover, closing, chedrauiClosing };
 }
 
 /** Etiqueta corta de periodo para la cabecera: `Junio — Julio 2026`. */
@@ -1718,8 +1723,8 @@ function chedrauiClosing(
     text(doc, label, x, 682, { size: 10.5, color: MUTED });
   });
 
-  if (assets.closing)
-    photoCover(doc, assets.closing, 'JPEG', 718, 104, 271, 581);
+  if (assets.chedrauiClosing)
+    photoCover(doc, assets.chedrauiClosing, 'JPEG', 718, 104, 271, 581);
   pageFooter(
     doc,
     doc.getNumberOfPages(),
