@@ -896,7 +896,12 @@ describe('todas las cifras del PDF cuadran con la portada', () => {
   });
 });
 
-describe('relleno propio · días anteriores a la primera lectura', () => {
+/** Informe de Chedraui OUT: el único con la regla de la primera lectura. */
+function chedraui(specs: PairSpec[]): QuividiCampaignReport {
+  return { ...report(specs), retailerLabel: 'Chedraui' };
+}
+
+describe('relleno propio · días anteriores a la primera lectura (Chedraui OUT)', () => {
   // Caso Mérida Caucel (diciembre 2026): la cámara empezó a reportar a media
   // vigencia. Sus pocos días medidos no se proyectan hacia atrás: esos días
   // van al promedio del formato, como un soporte sin cámara.
@@ -924,7 +929,7 @@ describe('relleno propio · días anteriores a la primera lectura', () => {
 
   it('no rellena con promedio propio los días antes del primer dato', () => {
     const { fills } = brandGapFill(
-      brandOperationalReport(report([LATE, STEADY])),
+      brandOperationalReport(chedraui([LATE, STEADY])),
     );
     expect(fills.map((fill) => fill.date)).toEqual(['2026-10-03']);
     expect(fills[0]).toMatchObject({
@@ -935,7 +940,7 @@ describe('relleno propio · días anteriores a la primera lectura', () => {
   });
 
   it('esos días se completan con el promedio del formato y se atribuyen a la tienda', () => {
-    const view = pdfView(report([LATE, STEADY]));
+    const view = pdfView(chedraui([LATE, STEADY]));
     const summary = brandCampaignSummary(view);
     // Observación directa (× 2): CONSTANTE 7 × 1,200 + TARDÍA 3 × 6,000.
     const rate = (7 * 1200 + 3 * 6000) / 10;
@@ -955,8 +960,29 @@ describe('relleno propio · días anteriores a la primera lectura', () => {
     ).toMatchObject({ days: 3, ots: expect.closeTo(3 * rate, 6) });
   });
 
+  it('Liverpool no cambia: rellena con promedio propio toda la rejilla', () => {
+    const { fills } = brandGapFill(
+      brandOperationalReport(report([LATE, STEADY])),
+    );
+    expect(fills.map((fill) => fill.date)).toEqual([
+      '2026-09-28',
+      '2026-09-29',
+      '2026-09-30',
+      '2026-10-03',
+    ]);
+    const view = pdfView(report([LATE, STEADY]));
+    expect(brandCampaignSummary(view).extrapolatedOts).toBeCloseTo(0, 6);
+    const daily = { ...report([LATE, STEADY]), supportHours: [] };
+    expect(brandGapFill(daily).fills.map((fill) => fill.date)).toEqual([
+      '2026-09-28',
+      '2026-09-29',
+      '2026-09-30',
+      '2026-10-03',
+    ]);
+  });
+
   it('por día completo (sin detalle horario) aplica la misma regla', () => {
-    const input = { ...report([LATE, STEADY]), supportHours: [] };
+    const input = { ...chedraui([LATE, STEADY]), supportHours: [] };
     const { fills } = brandGapFill(input);
     expect(fills.map((fill) => fill.date)).toEqual(['2026-10-03']);
   });
@@ -978,7 +1004,7 @@ describe('relleno propio · días anteriores a la primera lectura', () => {
         { locationId: 42, name: 'Z-B', series: Array(7).fill(600) },
       ],
     };
-    const input = report([spec]);
+    const input = chedraui([spec]);
     const cameraDays = input.cameraDays.map((camera) =>
       camera.locationId === 41 && camera.date === '2026-09-28'
         ? { ...camera, status: 'partial' as const }
@@ -1005,7 +1031,7 @@ describe('relleno propio · días anteriores a la primera lectura', () => {
         },
       ],
     };
-    const { fills } = brandGapFill(brandOperationalReport(report([spec])));
+    const { fills } = brandGapFill(brandOperationalReport(chedraui([spec])));
     expect(fills).toEqual([]);
   });
 

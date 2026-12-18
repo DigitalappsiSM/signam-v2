@@ -662,8 +662,11 @@ tres de ellos describían mal el separador de artículos.
   - el relleno se calcula siempre en la franja (la misma cifra que suma el
     PDF), también cuando el Excel lo aplica sobre el día completo de «Detalle
     Soportes»;
-  - **antes de la primera lectura** (decisión de negocio, diciembre 2026,
-    caso Mérida Caucel en Chedraui OUT): los días de la vigencia anteriores al
+  - **antes de la primera lectura — sólo Chedraui OUT** (decisión de negocio,
+    diciembre 2026, caso Mérida Caucel; `fillsFromFirstReading`, informe con
+    `retailerLabel: 'Chedraui'`). **Liverpool no cambia**: conserva el relleno
+    propio en toda la rejilla y la atribución de «Tiendas TOP» de siempre. En
+    Chedraui, los días de la vigencia anteriores al
     primer dato de esa cámara **no** se rellenan con su promedio propio —
     dos días de una cámara recién vinculada se proyectaban hacia atrás dos
     semanas—. Esos par-día quedan sin dato y la extrapolación por formato los

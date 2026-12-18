@@ -31,8 +31,8 @@ import {
  *   auditable). Un día sin ninguna hora es el caso extremo: 12 horas × ÷ 12 =
  *   el promedio completo. Con otra franja (`operationalStartHour`, p. ej.
  *   Chedraui OUT 06:00–22:00) el divisor son sus horas (16).
- * - **Antes de la primera lectura** (decisión de negocio, diciembre 2026,
- *   caso Mérida Caucel): los días de la vigencia anteriores al primer dato de
+ * - **Antes de la primera lectura** (sólo Chedraui OUT, decisión de negocio,
+ *   diciembre 2026, caso Mérida Caucel; Liverpool sin cambios): los días de la vigencia anteriores al primer dato de
  *   la cámara no se rellenan con su promedio propio — unos pocos días de una
  *   cámara recién vinculada no pueden proyectarse hacia atrás semanas
  *   enteras. Esos par-día quedan sin dato y la extrapolación por formato de
@@ -53,6 +53,17 @@ import {
  * Sin `supportHours` (reporte antiguo o export horario fallido) degrada al
  * relleno por día completo sobre `supportDays`/`cameraDays`.
  */
+
+/**
+ * La regla «sólo desde la primera lectura» aplica únicamente al informe de
+ * Chedraui OUT (decisión de negocio, diciembre 2026). Liverpool conserva el
+ * relleno propio en toda la rejilla, tal como estaba acotado.
+ */
+export function fillsFromFirstReading(
+  report: Pick<QuividiCampaignReport, 'retailerLabel'>,
+): boolean {
+  return report.retailerLabel === 'Chedraui';
+}
 
 /** Horas de la franja operativa (10:00–22:00). */
 export const BRAND_OPERATIONAL_HOURS =
@@ -294,6 +305,7 @@ function cameraLevelFills(
   pair: PairContext,
   cameras: readonly QuividiCameraDay[],
   grid: readonly string[],
+  fromFirst: boolean,
 ): BrandGapFillEntry[] | null {
   const byCamera = measuredCameras(cameras, new Set(grid));
   if (byCamera.size < 2) return null;
@@ -327,7 +339,7 @@ function cameraLevelFills(
     const first = firstReading.get(locationId) ?? null;
     for (const date of grid) {
       if (camera.measured.has(date)) continue;
-      if (first === null || date < first) continue;
+      if (fromFirst && (first === null || date < first)) continue;
       const average = ownAverage(date, camera.measured);
       if (!average) continue;
       values.set(date, average.value);
@@ -385,6 +397,7 @@ function cameraLevelFills(
 function pairLevelFills(
   pair: PairContext,
   grid: readonly string[],
+  fromFirst: boolean,
 ): BrandGapFillEntry[] {
   const measured = new Map<string, Metrics>();
   for (const [date, row] of pair.rows) {
@@ -394,7 +407,7 @@ function pairLevelFills(
   const first = firstMeasuredDate(measured);
   for (const date of grid) {
     if (measured.has(date)) continue;
-    if (first === null || date < first) continue;
+    if (fromFirst && (first === null || date < first)) continue;
     const average = ownAverage(date, measured);
     if (!average) continue;
     fills.push({
@@ -607,6 +620,7 @@ function singleUnitHourFills(
   pair: HourPair,
   dates: readonly string[],
   hours: readonly number[],
+  fromFirst: boolean,
 ): BrandGapFillEntry[] {
   const values: HourValues = new Map();
   for (const row of pair.rows) {
@@ -618,7 +632,7 @@ function singleUnitHourFills(
   const first = firstMeasuredDate(values);
   const fills: BrandGapFillEntry[] = [];
   for (const date of dates) {
-    if (first === null || date < first) continue;
+    if (fromFirst && (first === null || date < first)) continue;
     const measuredHours = values.get(date)?.size ?? 0;
     const missingHours = hours.length - measuredHours;
     if (missingHours <= 0) continue;
@@ -670,6 +684,7 @@ function multiCameraHourFills(
   cameraDays: readonly QuividiCameraDay[],
   dates: readonly string[],
   hours: readonly number[],
+  fromFirst: boolean,
 ): BrandGapFillEntry[] {
   const names = new Map<number, string>();
   for (const camera of cameraDays) {
@@ -733,7 +748,7 @@ function multiCameraHourFills(
     const missing = new Map<number, number>();
     const perHour = new Map<number, Metrics>();
     for (const unit of units.values()) {
-      if (unit.first === null || date < unit.first) continue;
+      if (fromFirst && (unit.first === null || date < unit.first)) continue;
       const own = unit.average ? ownAverage(date, unit.average.basis) : null;
       if (!own) continue;
       perHour.set(unit.locationId, scale(own.value, 1 / hours.length));
@@ -878,6 +893,7 @@ function hourLevelFills(
   camerasByPair: ReadonlyMap<string, QuividiCameraDay[]>,
 ): BrandGapFillEntry[] {
   const partial = report.partialDate ?? null;
+  const fromFirst = fillsFromFirstReading(report);
   const dates = grid.filter((date) => date !== partial);
   const start = report.operationalStartHour ?? BRAND_OPERATIONAL_START_HOUR;
   const hours = Array.from(
@@ -889,8 +905,14 @@ function hourLevelFills(
   for (const [key, pair] of pairs) {
     fills.push(
       ...(pair.multiCamera
-        ? multiCameraHourFills(pair, camerasByPair.get(key) ?? [], dates, hours)
-        : singleUnitHourFills(pair, dates, hours)),
+        ? multiCameraHourFills(
+            pair,
+            camerasByPair.get(key) ?? [],
+            dates,
+            hours,
+            fromFirst,
+          )
+        : singleUnitHourFills(pair, dates, hours, fromFirst)),
     );
   }
   return fills;
@@ -945,9 +967,17 @@ export function brandGapFill(
     for (const [key, pair] of pairs) {
       const cameraLevel =
         pair.zoneSplit && pair.configuredCameras >= 2
-          ? cameraLevelFills(pair, camerasByPair.get(key) ?? [], grid)
+          ? cameraLevelFills(
+              pair,
+              camerasByPair.get(key) ?? [],
+              grid,
+              fillsFromFirstReading(report),
+            )
           : null;
-      fills.push(...(cameraLevel ?? pairLevelFills(pair, grid)));
+      fills.push(
+        ...(cameraLevel ??
+          pairLevelFills(pair, grid, fillsFromFirstReading(report))),
+      );
     }
   }
   if (fills.length === 0)
