@@ -626,5 +626,6 @@ describe('renderizado del informe', () => {
     }
     // La cifra de portada ya no se repite como texto de relleno.
     expect(raw).not.toContain('se indican en la portada');
+    expect(raw).not.toContain('flujo vinculado');
   });
 });
