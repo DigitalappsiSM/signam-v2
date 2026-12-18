@@ -961,6 +961,35 @@ describe('relleno propio · días anteriores a la primera lectura', () => {
     expect(fills.map((fill) => fill.date)).toEqual(['2026-10-03']);
   });
 
+  it('zona partida por día: una lectura parcial cuenta como primera lectura', () => {
+    // A mide parcial el lunes (su hermana B, completa, gana la base de ese
+    // día), no reporta el martes y vuelve completa el miércoles: el martes se
+    // rellena, porque A ya había medido. El lunes, sin base propia ese día, se
+    // completa como antes de esta regla.
+    const spec: PairSpec = {
+      storeNumber: '40',
+      storeName: 'ZONAS',
+      faces: [
+        {
+          locationId: 41,
+          name: 'Z-A',
+          series: [300, null, 900, 900, 900, 900, 900],
+        },
+        { locationId: 42, name: 'Z-B', series: Array(7).fill(600) },
+      ],
+    };
+    const input = report([spec]);
+    const cameraDays = input.cameraDays.map((camera) =>
+      camera.locationId === 41 && camera.date === '2026-09-28'
+        ? { ...camera, status: 'partial' as const }
+        : camera,
+    );
+    const { fills } = brandGapFill({ ...input, cameraDays, supportHours: [] });
+    expect(
+      fills.filter((fill) => fill.locationId === 41).map((fill) => fill.date),
+    ).toEqual(['2026-09-28', '2026-09-29']);
+  });
+
   it('Mupi de 2 cámaras: la cámara que empezó tarde no se estima antes', () => {
     const spec: PairSpec = {
       storeNumber: '30',
