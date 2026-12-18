@@ -1600,8 +1600,10 @@ creatividad queda pendiente por separado. La consulta es de solo lectura.
 Las cuentas sin rol explícito quedan pendientes de asignación. Antes del
 despliegue, verificar los usuarios internos históricos que usaban Consulta
 sin claim y asignarles viewer. Desplegar reglas de Firestore, Storage y
-Functions antes de habilitar cuentas KAM. Storage necesita autorización
-para consultar el espejo de roles en Firestore. Pruebas con dos identidades
+Functions antes de habilitar cuentas KAM. Storage decide solo por el claim
+del token (`admin`, `operator`, `viewer`); no consulta el espejo de roles en
+Firestore, porque esa consulta cruzada exige un rol IAM extra y sin él
+rechazaba cargas de cualquier usuario (decisión 2026-12). Pruebas con dos identidades
 locales y servicios emulados mediante npm run test:kam-access.
 
 ### Cadena en los catálogos CMS
