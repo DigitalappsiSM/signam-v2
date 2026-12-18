@@ -226,6 +226,16 @@ export function DigitalImportPage() {
               ))
             )}
           </div>
+          {!!result.warnings.length && (
+            <div className="digital-card">
+              <h2>Avisos</h2>
+              <ul>
+                {result.warnings.map((warning, index) => (
+                  <li key={index}>{warning}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {!!result.issues.length && (
             <div className="digital-card">
               <h2>Incidencias</h2>

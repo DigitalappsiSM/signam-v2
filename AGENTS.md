@@ -1467,7 +1467,9 @@ Determinante + Artículo` (`identity.ts`). Perfilado sobre el archivo real
   creatividad + periodo. La identidad operativa omite la línea. Los originales
   conservan las 39 columnas y su orden.
 - `Tipo Fijación` es autoritativo: Fijación → `fixation`, Revisión →
-  `continuous`; desconocidos bloquean. Los conflictos y duplicados requieren
+  `continuous`; desconocidos bloquean. Decisión 2026-12: si Ekon lo deja vacío
+  en un Copete Digital (La Comer o Chedraui) se asume Fijación y la vista previa
+  lo avisa por fila; un valor no vacío desconocido sigue bloqueando. Los conflictos y duplicados requieren
   confirmación y nunca se suman automáticamente.
 - El seguimiento digital tiene exactamente tres checks (link, validación de
   cadena y programación CMS). No usa testigos, objetivos, días hábiles, Admira,

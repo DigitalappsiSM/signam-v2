@@ -108,6 +108,17 @@ describe('parser digital', () => {
       parseDigitalWorkbook(workbook([row()], 'Exportación'), profiles).warnings,
     ).toHaveLength(1);
   });
+  it('asume Fijación cuando Ekon deja vacío Tipo Fijación en Copete Digital', () => {
+    const parsed = parseDigitalWorkbook(
+      workbook([row({ 'Tipo Fijación': '' })]),
+      profiles,
+    );
+    expect(parsed.issues).toEqual([]);
+    expect(parsed.rows[0]!.placementMode).toBe('fixation');
+    expect(parsed.warnings).toEqual([
+      'Tipo Fijación vacío asumido como Fijación en la fila 2.',
+    ]);
+  });
   it('rechaza periodos inconsistentes y clasificación desconocida', () => {
     const parsed = parseDigitalWorkbook(
       workbook([row({ 'Periodo Id': 'C18', 'Tipo Fijación': 'Otro' })]),
