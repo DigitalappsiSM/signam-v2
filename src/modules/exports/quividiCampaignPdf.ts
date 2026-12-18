@@ -44,6 +44,7 @@ import {
   peopleIcon,
   photoCover,
   sparkline,
+  stroke,
   text,
   textWidth,
   trendIcon,
@@ -73,6 +74,8 @@ const CONTENT_W = CANVAS_W - M * 2;
 const LOGO_PATH = '/report-assets/instore-media-color.png';
 const COVER_PHOTO_PATH = '/report-assets/liverpool-mupi-cover.jpg';
 const CLOSING_PHOTO_PATH = '/report-assets/liverpool-banner-closing.jpg';
+/** Mupi exterior Chedraui con un anuncio ficticio (ninguna marca real). */
+const CHEDRAUI_CLOSING_PHOTO_PATH = '/report-assets/chedraui-mupi-closing.jpg';
 /** Proporción real del logo (799×108 px), para no deformarlo al escalar. */
 const LOGO_ASPECT = 799 / 108;
 
@@ -80,6 +83,8 @@ interface PdfAssets {
   logo: string | null;
   cover: string | null;
   closing: string | null;
+  /** Foto del cierre Chedraui OUT; sin ella no se usa la de Liverpool. */
+  chedrauiClosing?: string | null;
   fonts?: { normal: string; bold: string };
 }
 
@@ -107,12 +112,13 @@ async function assetDataUrl(path: string): Promise<string | null> {
 }
 
 async function loadAssets(): Promise<PdfAssets> {
-  const [logo, cover, closing] = await Promise.all([
+  const [logo, cover, closing, chedrauiClosing] = await Promise.all([
     assetDataUrl(LOGO_PATH),
     assetDataUrl(COVER_PHOTO_PATH),
     assetDataUrl(CLOSING_PHOTO_PATH),
+    assetDataUrl(CHEDRAUI_CLOSING_PHOTO_PATH),
   ]);
-  return { logo, cover, closing };
+  return { logo, cover, closing, chedrauiClosing };
 }
 
 /** Etiqueta corta de periodo para la cabecera: `Junio — Julio 2026`. */
@@ -1554,39 +1560,176 @@ function chedrauiCover(
   );
 }
 
+interface ClosingInsight {
+  label: string;
+  value: string;
+  detail: string;
+  advice: string;
+}
+
+/**
+ * Conclusiones del cierre Chedraui OUT: día, franja, hora y público con más
+ * peso en la campaña. Todo sale de las mismas funciones que alimentan las
+ * páginas de Evolución, Audiencia y Horarios, así que el cierre nunca
+ * contradice al resto del informe. Sin dato suficiente, la tarjeta lo dice.
+ */
+function chedrauiClosingInsights(
+  report: QuividiCampaignReport,
+): ClosingInsight[] {
+  const missing = 'Sin detalle suficiente en esta vigencia';
+  const daily = brandDaily(report);
+  const hourly = brandHourlyDistribution(report);
+  const pyramid = brandGenderAge(report);
+
+  const weekday = topWeekdayLabel(daily);
+  const completeTotal = daily
+    .filter((point) => point.partialUntil === undefined)
+    .reduce((total, point) => total + point.estimatedOts, 0);
+  const window = peakWindow(hourly);
+  const peak = topHourLabel(hourly);
+  const peakShare = hourly.find((point) => point.hour === peak)?.share;
+  const audience = pyramid[0];
+  const hh = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
+
+  let audienceValue = '—';
+  let audienceDetail = missing;
+  if (audience) {
+    const female = audience.female >= audience.male;
+    const range = /\(([^)]+)\)/.exec(audience.age)?.[1] ?? audience.age;
+    audienceValue = `${female ? 'Mujeres' : 'Hombres'} · ${range}`;
+    audienceDetail = `${formatPercent(female ? audience.female : audience.male, 0)} de la audiencia observada`;
+  }
+
+  return [
+    {
+      label: 'DÍA CON MÁS TRÁFICO',
+      value: weekday?.label ?? '—',
+      detail:
+        weekday && completeTotal > 0
+          ? `${formatPercent((weekday.ots / completeTotal) * 100, 0)} de los impactos de la campaña`
+          : missing,
+      advice: 'Prioriza ese día para el material con la oferta principal.',
+    },
+    {
+      label: 'FRANJA DE MAYOR TRÁNSITO',
+      value: window ? `${hh(window.startHour)} – ${hh(window.endHour)} h` : '—',
+      detail: window
+        ? `${formatPercent(window.percent, 0)} de los impactos de la campaña`
+        : missing,
+      advice: 'Referencia para calendarizar activaciones puntuales.',
+    },
+    {
+      label: 'HORA PICO',
+      value: peak !== null ? `${hh(peak)} h` : '—',
+      detail:
+        peakShare !== undefined
+          ? `${formatPercent(peakShare, 0)} de los impactos de la campaña`
+          : missing,
+      advice: 'El momento con más personas frente a la pantalla.',
+    },
+    {
+      label: 'PÚBLICO PREDOMINANTE',
+      value: audienceValue,
+      detail: audienceDetail,
+      advice: 'Buena referencia para el tono creativo de la próxima campaña.',
+    },
+  ];
+}
+
+/** Tamaño de letra más grande (≤ `max`) con el que `value` cabe en `width`. */
+function fittedSize(
+  doc: jsPDF,
+  value: string,
+  width: number,
+  max: number,
+): number {
+  let size = max;
+  while (size > 14 && textWidth(doc, value, size, true) > width) size -= 1;
+  return size;
+}
+
 function chedrauiClosing(
   doc: jsPDF,
   report: QuividiCampaignReport,
   assets: PdfAssets,
 ) {
   pageHeader(doc, assets, report);
-  text(doc, 'Mupi digital exterior', M, 160, { size: 36, bold: true });
-  text(doc, 'Circuito Chedraui OUT', M, 195, { size: 17, color: MUTED });
-  const coverage = brandCoverage(report);
-  text(doc, String(brandHeader(report).totalStores), M, 285, {
-    size: 54,
+  const accent = brandAccent(doc);
+  const LEFT_W = 610;
+
+  eyebrow(doc, '05 · CIERRE', 88);
+  text(doc, 'Conclusiones de la campaña', M, 124, {
+    size: 26,
     bold: true,
+    color: NAVY,
   });
-  text(doc, 'SUCURSALES EN EL CIRCUITO', M, 319, {
-    size: 12,
-    bold: true,
-    color: BLUE,
+  text(doc, 'Mupi digital exterior · Circuito Chedraui OUT', M, 150, {
+    size: 13,
+    color: MUTED,
   });
-  paragraph(
-    doc,
-    'Horario de operación de 06:00 a 22:00 h, Ciudad de México. El periodo y el corte de consulta se indican en la portada.',
-    M,
-    410,
-    465,
-    { size: 15, lineHeight: 23 },
-  );
-  if (assets.closing)
-    photoCover(doc, assets.closing, 'JPEG', 718, 104, 271, 581);
+
+  const GAP = 20;
+  const CARD_W = (LEFT_W - GAP) / 2;
+  const CARD_H = 196;
+  const PAD = 20;
+  chedrauiClosingInsights(report).forEach((insight, index) => {
+    const x = M + (index % 2) * (CARD_W + GAP);
+    const y = 180 + Math.floor(index / 2) * (CARD_H + GAP);
+    stroke(doc, HAIR);
+    doc.setLineWidth(u(1));
+    doc.rect(u(x), u(y), u(CARD_W), u(CARD_H), 'S');
+    block(doc, x, y, 4, CARD_H, accent);
+    text(doc, insight.label, x + PAD, y + 32, {
+      size: 9.5,
+      bold: true,
+      color: accent,
+      tracking: 1,
+    });
+    const width = CARD_W - PAD * 2;
+    text(doc, insight.value, x + PAD, y + 74, {
+      size: fittedSize(doc, insight.value, width, 28),
+      bold: true,
+      color: NAVY,
+    });
+    paragraph(doc, insight.detail, x + PAD, y + 100, width, {
+      size: 11,
+      color: MUTED,
+      lineHeight: 15,
+    });
+    paragraph(doc, insight.advice, x + PAD, y + 140, width, {
+      size: 11.5,
+      color: NAVY,
+      lineHeight: 16,
+    });
+  });
+  doc.setLineWidth(u(0.75));
+
+  // Franja inferior: ficha del circuito, sin repetir la cifra de portada.
+  const topStore = brandTopStores(report).stores[0]?.storeName;
+  const facts: Array<[string, string]> = [
+    [String(brandHeader(report).totalStores), 'sucursales en el circuito'],
+    ['06:00 – 22:00 h', 'horario de operación CDMX'],
+  ];
+  if (topStore) facts.push([topStore, 'sucursal con más impactos']);
+  block(doc, M, 628, LEFT_W, 1, HAIR);
+  const FACT_W = LEFT_W / 3;
+  facts.forEach(([value, label], index) => {
+    const x = M + index * FACT_W;
+    text(doc, value, x, 662, {
+      size: fittedSize(doc, value, FACT_W - 12, 20),
+      bold: true,
+      color: NAVY,
+    });
+    text(doc, label, x, 682, { size: 10.5, color: MUTED });
+  });
+
+  if (assets.chedrauiClosing)
+    photoCover(doc, assets.chedrauiClosing, 'JPEG', 718, 104, 271, 581);
   pageFooter(
     doc,
     doc.getNumberOfPages(),
     'CIRCUITO CHEDRAUI OUT',
-    `${formatPercent(coverage.measuredPercent, 0)} de tiendas con flujo vinculado`,
+    `${formatPercent(brandCoverage(report).measuredPercent, 0)} de tiendas con flujo vinculado`,
   );
 }
 
