@@ -15,7 +15,9 @@ export async function render(
       'data:image/png;base64,' +
       readFileSync(join(__dirname, 'instore-media-color.png'), 'base64'),
     cover: jpeg('chedraui-cover.jpg'),
-    closing: jpeg('chedraui-mupi.jpg'),
+    closing: null,
+    // Mupi Chedraui con anuncio ficticio (sin marcas reales).
+    chedrauiClosing: jpeg('chedraui-mupi.jpg'),
     fonts: {
       normal: readFileSync(join(directory, 'Roboto-Regular.ttf'), 'base64'),
       bold: readFileSync(join(directory, 'Roboto-Bold.ttf'), 'base64'),

@@ -1725,12 +1725,7 @@ function chedrauiClosing(
 
   if (assets.chedrauiClosing)
     photoCover(doc, assets.chedrauiClosing, 'JPEG', 718, 104, 271, 581);
-  pageFooter(
-    doc,
-    doc.getNumberOfPages(),
-    'CIRCUITO CHEDRAUI OUT',
-    `${formatPercent(brandCoverage(report).measuredPercent, 0)} de tiendas con flujo vinculado`,
-  );
+  pageFooter(doc, doc.getNumberOfPages(), 'CIRCUITO CHEDRAUI OUT');
 }
 
 /** Genera el informe de audiencia de marca y lo devuelve como Blob. */
