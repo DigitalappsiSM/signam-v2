@@ -83,7 +83,8 @@ export function parseDigitalWorkbook(
     values[headerMap.get(alias(header)) ?? -1];
   const rows: DigitalPlacementRow[] = [],
     ignored: DigitalParseResult['ignored'] = [],
-    issues: DigitalIssue[] = [];
+    issues: DigitalIssue[] = [],
+    defaultedModeRows: number[] = [];
   const periods = new Map<
     string,
     { periodId: string; startDate: string; endDate: string }
@@ -117,9 +118,13 @@ export function parseDigitalWorkbook(
       get(values, 'Periodo'),
     );
     const rawMode = get(values, 'Tipo Fijación');
-    const mode = placementMode(rawMode);
     const isMupi = profile.supportCode === MUPI_DIGITAL;
-    const invalidMode = !mode && (!isMupi || !!normalizeText(rawMode));
+    const emptyMode = normalizeText(rawMode) === '';
+    // Decisión 2026-12: si Ekon no llena Tipo Fijación en un Copete Digital,
+    // se asume Fijación (se avisa por fila). Mupi conserva su vacío pendiente.
+    const defaultedMode = emptyMode && !isMupi;
+    const mode = defaultedMode ? 'fixation' : placementMode(rawMode);
+    const invalidMode = !mode && (!isMupi || !emptyMode);
     const creativityId = identifier(get(values, 'Creatividad Id'));
     const fixationStart = civilDate(get(values, 'Fecha Fijación')),
       fixationEnd = civilDate(get(values, 'Fecha Retirada'));
@@ -134,7 +139,7 @@ export function parseDigitalWorkbook(
       'Línea campaña',
       'Fecha Fijación',
       'Fecha Retirada',
-      ...(!isMupi ? ['Tipo Fijación', 'Creatividad Id'] : []),
+      ...(!isMupi ? ['Creatividad Id'] : []),
       'Nº Centros',
       'Nº Soportes',
     ];
@@ -230,6 +235,7 @@ export function parseDigitalWorkbook(
         : (values[i] ?? null),
     ]);
     const fingerprint = hashText(JSON.stringify(comparable));
+    if (defaultedMode) defaultedModeRows.push(sourceRow);
     rows.push({
       id: hashText(recordKey),
       recordKey,
@@ -281,7 +287,14 @@ export function parseDigitalWorkbook(
     rows,
     ignored,
     issues,
-    warnings: selection.warning ? [selection.warning] : [],
+    warnings: [
+      ...(selection.warning ? [selection.warning] : []),
+      ...(defaultedModeRows.length
+        ? [
+            `Tipo Fijación vacío asumido como Fijación en ${defaultedModeRows.length === 1 ? 'la fila' : 'las filas'} ${defaultedModeRows.join(', ')}.`,
+          ]
+        : []),
+    ],
     periods: [...periods.values()].sort((a, b) =>
       a.periodId.localeCompare(b.periodId),
     ),
