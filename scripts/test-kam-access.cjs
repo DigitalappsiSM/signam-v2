@@ -307,8 +307,8 @@ test('una KAM sin verificar el correo accede solo a las campa√±as y PDF de su v√
       ),
     );
     await assertFails(upload('bea', 'kam'));
-    await db.doc('users/ana').set({ role: 'kam' });
-    await assertFails(upload('ana', 'admin'));
+    await assertFails(upload('carla', 'commercial'));
+    await assertSucceeds(upload('dora', 'viewer'));
   } finally {
     await env.cleanup();
   }

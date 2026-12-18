@@ -17,13 +17,16 @@ service firebase.storage {
       return isSignedIn() ? request.auth.token.get('role', '') : '';
     }
 
-    // Los roles históricos conservan el acceso de pre-lanzamiento. Comercial no
-    // lee ni escribe Storage: su única descarga permitida (Quividi) se genera en
-    // cliente desde una callable protegida por rol.
+    // Los roles históricos conservan el acceso de pre-lanzamiento. Comercial y
+    // KAM no leen ni escriben Storage: su única descarga permitida (Quividi) se
+    // genera en cliente desde una callable protegida por rol.
+    //
+    // Solo se usa el claim del token. Se retiró la consulta cruzada al espejo
+    // `users/{uid}` en Firestore (decisión 2026-12): exige un rol IAM extra en
+    // el proyecto y, sin él, Storage rechazaba la carga a cualquier usuario,
+    // admin incluido. Al reasignar un rol se revocan los refresh tokens.
     function canRead() {
-      return role() in ['admin', 'operator', 'viewer']
-        && (!firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
-          || firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.get('role', '') != 'kam');
+      return role() in ['admin', 'operator', 'viewer'];
     }
 
     function canWriteImports() {
