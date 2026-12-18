@@ -197,7 +197,9 @@ logic. The load-bearing ones:
   each with its own average OTS per measured pair-day — a single circuit-wide average would make a video wall inherit
   a mupi's performance. **Before that**, whatever a camera that did measure failed to report is filled with **that same
   store + format + camera's own average** (`quividiGapFill.ts`, same rule for Mupis and Banners), evaluated **hour by
-  hour** inside the 10:00–22:00 window: the average is the window total of its **complete** days (12/12 h) of the same
+  hour** inside the 10:00–22:00 window (÷ 16 in a 06:00–22:00 window such as Chedraui OUT), **only from that camera's
+  first reading on** — days before it go to the format average and count for that store in «Tiendas TOP» (decision
+  2026-12, Mérida Caucel): the average is the window total of its **complete** days (12/12 h) of the same
   type — weekdays (Mon–Fri) or weekend (Sat–Sun) — falling back to all complete days, then to measured days; each
   missing hour is worth that average **÷ 12** (flat split, explicit business decision — keep it simple); a day with no
   hours gets the full average. Pairs with 2+ cameras are filled **camera by camera** (per-camera hourly

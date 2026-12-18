@@ -895,3 +895,110 @@ describe('todas las cifras del PDF cuadran con la portada', () => {
     ).toBeCloseTo(brandCampaignSummary(view).extrapolatedOts, 6);
   });
 });
+
+describe('relleno propio · días anteriores a la primera lectura', () => {
+  // Caso Mérida Caucel (diciembre 2026): la cámara empezó a reportar a media
+  // vigencia. Sus pocos días medidos no se proyectan hacia atrás: esos días
+  // van al promedio del formato, como un soporte sin cámara.
+  const LATE: PairSpec = {
+    storeNumber: '135',
+    storeName: 'TARDÍA',
+    support: 'MUPI DIGITAL',
+    zoneSplit: false,
+    faces: [
+      {
+        locationId: 135,
+        name: 'T',
+        // Empieza el jueves; el sábado no reporta.
+        series: [null, null, null, 3000, 3000, null, 3000],
+      },
+    ],
+  };
+  const STEADY: PairSpec = {
+    storeNumber: '154',
+    storeName: 'CONSTANTE',
+    support: 'MUPI DIGITAL',
+    zoneSplit: false,
+    faces: [{ locationId: 154, name: 'C', series: Array(7).fill(600) }],
+  };
+
+  it('no rellena con promedio propio los días antes del primer dato', () => {
+    const { fills } = brandGapFill(
+      brandOperationalReport(report([LATE, STEADY])),
+    );
+    expect(fills.map((fill) => fill.date)).toEqual(['2026-10-03']);
+    expect(fills[0]).toMatchObject({
+      storeNumber: '135',
+      reason: 'missing-day',
+      publishedOts: expect.closeTo(6000, 6),
+    });
+  });
+
+  it('esos días se completan con el promedio del formato y se atribuyen a la tienda', () => {
+    const view = pdfView(report([LATE, STEADY]));
+    const summary = brandCampaignSummary(view);
+    // Observación directa (× 2): CONSTANTE 7 × 1,200 + TARDÍA 3 × 6,000.
+    const rate = (7 * 1200 + 3 * 6000) / 10;
+    expect(summary.extrapolatedOts).toBeCloseTo(3 * rate, 6);
+    // TARDÍA: 3 medidos + sábado propio + 3 días al promedio del formato.
+    expect(summary.estimatedOts).toBeCloseTo(7 * 1200 + 4 * 6000 + 3 * rate, 6);
+    const late = brandStoreAttribution(view).stores.find(
+      (store) => store.storeNumber === '135',
+    );
+    expect(late?.adjustedOts).toBeCloseTo(4 * 6000 + 3 * rate, 6);
+    const top = brandTopStores(view);
+    expect(top.restOts).toBeCloseTo(0, 6);
+    expect(
+      brandFormatAverageAssignments(view).find(
+        (row) => row.storeNumber === '135',
+      ),
+    ).toMatchObject({ days: 3, ots: expect.closeTo(3 * rate, 6) });
+  });
+
+  it('por día completo (sin detalle horario) aplica la misma regla', () => {
+    const input = { ...report([LATE, STEADY]), supportHours: [] };
+    const { fills } = brandGapFill(input);
+    expect(fills.map((fill) => fill.date)).toEqual(['2026-10-03']);
+  });
+
+  it('Mupi de 2 cámaras: la cámara que empezó tarde no se estima antes', () => {
+    const spec: PairSpec = {
+      storeNumber: '30',
+      storeName: 'DOBLE',
+      support: 'MUPI DIGITAL',
+      zoneSplit: false,
+      faces: [
+        { locationId: 31, name: 'D-1', series: Array(7).fill(1200) },
+        {
+          locationId: 32,
+          name: 'D-2',
+          series: [null, null, null, 1800, 1800, 1800, 1800],
+        },
+      ],
+    };
+    const { fills } = brandGapFill(brandOperationalReport(report([spec])));
+    expect(fills).toEqual([]);
+  });
+
+  it('la leyenda usa las horas de la franja del reporte (16 en 06:00–22:00)', () => {
+    const spec: PairSpec = {
+      storeNumber: '20',
+      storeName: 'SATELITE',
+      support: 'MUPI DIGITAL',
+      zoneSplit: false,
+      faces: [
+        {
+          locationId: 20,
+          name: 'M',
+          series: Array(7).fill(1200),
+          hourGaps: { '2026-10-02': [20, 21] },
+        },
+      ],
+    };
+    const { fills } = brandGapFill(brandOperationalReport(report([spec])));
+    expect(fills[0]?.windowHours).toBe(12);
+    expect(gapFillMethodLabel({ ...fills[0]!, windowHours: 16 })).toBe(
+      '2 de 16 h sin dato: cada hora vale 1/16 del promedio propio entre semana (4 días completos)',
+    );
+  });
+});

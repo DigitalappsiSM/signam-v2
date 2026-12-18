@@ -662,6 +662,19 @@ tres de ellos describían mal el separador de artículos.
   - el relleno se calcula siempre en la franja (la misma cifra que suma el
     PDF), también cuando el Excel lo aplica sobre el día completo de «Detalle
     Soportes»;
+  - **antes de la primera lectura** (decisión de negocio, diciembre 2026,
+    caso Mérida Caucel en Chedraui OUT): los días de la vigencia anteriores al
+    primer dato de esa cámara **no** se rellenan con su promedio propio —
+    dos días de una cámara recién vinculada se proyectaban hacia atrás dos
+    semanas—. Esos par-día quedan sin dato y la extrapolación por formato los
+    completa con `brandFormatRate`, igual que un soporte sin cámara; «Tiendas
+    TOP» (`brandStoreAttribution`) los atribuye a la propia tienda (también los
+    días sin fila), igual que `brandFormatAverageAssignments`. El relleno propio
+    cubre sólo los huecos desde la primera lectura (en 2+ cámaras, cámara por
+    cámara);
+  - con otra franja (`operationalStartHour`, p. ej. Chedraui OUT 06:00–22:00 =
+    16 h) el divisor es el número de horas de esa franja; `windowHours` viaja en
+    cada relleno horario para que la leyenda diga «n de 16 h … 1/16»;
   - una pantalla **sin ningún día medido** no tiene promedio propio y sigue con
     el promedio de su formato, igual que un soporte sin cámara; el día
     incompleto nunca se rellena. Ese promedio de formato (`brandFormatRate`)
