@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { QuividiCampaignReport, QuividiSupportDay } from '@/domain';
 import {
@@ -606,5 +606,24 @@ describe('renderizado del informe', () => {
     // se completan con el promedio propio, así que sí puede haber franja,
     // pero nunca una que arranque en una hora fuera de 10:00–22:00.
     expect(raw).not.toContain('La franja de 06:00 a 11:00');
+  });
+  it('cierra Chedraui OUT con conclusiones de día, franja, hora y público', async () => {
+    serveRepoAssets();
+    const blob = await buildQuividiCampaignPdfBlob({
+      ...longCampaign(),
+      retailerLabel: 'Chedraui',
+    });
+    if (process.env.QUIVIDI_PDF_DUMP)
+      writeFileSync(process.env.QUIVIDI_PDF_DUMP, await bytesOf(blob));
+    const raw = (await bytesOf(blob)).toString('latin1');
+
+    expect(raw).not.toContain('NaN');
+    expect(raw).not.toContain('undefined');
+    expect(raw).toContain('Conclusiones de la campa');
+    for (const label of ['HORA PICO', 'sucursales en el circuito']) {
+      expect(raw).toContain(label);
+    }
+    // La cifra de portada ya no se repite como texto de relleno.
+    expect(raw).not.toContain('se indican en la portada');
   });
 });
