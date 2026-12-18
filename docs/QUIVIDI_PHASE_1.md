@@ -295,7 +295,8 @@ se evalúa **hora a hora** dentro de la franja 10:00–22:00 (12 horas):
   de 2+ cámaras (schema v10).
 - **Cara/piso sin cámara** en zona partida (no reportó en toda la vigencia):
   copia día a día el valor de su hermana (Banner y Mupi de Insurgentes).
-- **Antes de la primera lectura** (diciembre 2026, caso Mérida Caucel): los
+- **Antes de la primera lectura — sólo Chedraui OUT** (diciembre 2026, caso
+  Mérida Caucel; Liverpool sin cambios): los
   días anteriores al primer dato de la cámara no se rellenan con su promedio
   propio; van al promedio del formato, como un soporte sin cámara, y «Tiendas
   TOP» los atribuye a esa misma tienda.

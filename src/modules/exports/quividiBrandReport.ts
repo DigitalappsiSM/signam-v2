@@ -1280,6 +1280,9 @@ export function brandStoreAttribution(
   report: QuividiCampaignReport,
 ): BrandStoreAttributionSummary {
   const scope = brandMeasurableScope(report);
+  // Misma regla que `fillsFromFirstReading` (quividiGapFill.ts), sin importarla
+  // para no crear un ciclo entre los módulos.
+  const firstReadingRule = report.retailerLabel === 'Chedraui';
   const measurableSupports = new Set(
     scope.measurable.map((format) => format.support),
   );
@@ -1336,14 +1339,14 @@ export function brandStoreAttribution(
         // propio dato— las igualaba a todas al mismo valor, perdiendo
         // exactamente lo que «Tiendas TOP» necesita mostrar: quién rinde más.
         const formatMeasuredOts = sum(measured.map((row) => row.publishedOts));
-        // Los días de la rejilla sin fila cuentan como hueco de la tienda: una
-        // cámara que empezó a reportar a media vigencia no deja fila antes de
-        // su primera lectura, y esos días van al promedio del formato de ESA
-        // tienda (igual que en `brandFormatAverageAssignments`), no al resto.
-        const gap = Math.max(
-          0,
-          Math.max(formatRows.length, scope.days) - measured.length,
-        );
+        // Chedraui OUT: los días de la rejilla sin fila cuentan como hueco de
+        // la tienda — una cámara que empezó a reportar a media vigencia no
+        // deja fila antes de su primera lectura, y esos días van al promedio
+        // del formato de ESA tienda, no al resto. Liverpool, sin cambios.
+        const gridRows = firstReadingRule
+          ? Math.max(formatRows.length, scope.days)
+          : formatRows.length;
+        const gap = Math.max(0, gridRows - measured.length);
         adjustedOts += formatMeasuredOts + gap * rate;
         measuredOts += sum(
           measured.map((row) => measuredPart(row, 'publishedOts')),
