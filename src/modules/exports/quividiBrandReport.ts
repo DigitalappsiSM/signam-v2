@@ -1336,7 +1336,14 @@ export function brandStoreAttribution(
         // propio dato— las igualaba a todas al mismo valor, perdiendo
         // exactamente lo que «Tiendas TOP» necesita mostrar: quién rinde más.
         const formatMeasuredOts = sum(measured.map((row) => row.publishedOts));
-        const gap = Math.max(0, formatRows.length - measured.length);
+        // Los días de la rejilla sin fila cuentan como hueco de la tienda: una
+        // cámara que empezó a reportar a media vigencia no deja fila antes de
+        // su primera lectura, y esos días van al promedio del formato de ESA
+        // tienda (igual que en `brandFormatAverageAssignments`), no al resto.
+        const gap = Math.max(
+          0,
+          Math.max(formatRows.length, scope.days) - measured.length,
+        );
         adjustedOts += formatMeasuredOts + gap * rate;
         measuredOts += sum(
           measured.map((row) => measuredPart(row, 'publishedOts')),

@@ -295,6 +295,11 @@ se evalúa **hora a hora** dentro de la franja 10:00–22:00 (12 horas):
   de 2+ cámaras (schema v10).
 - **Cara/piso sin cámara** en zona partida (no reportó en toda la vigencia):
   copia día a día el valor de su hermana (Banner y Mupi de Insurgentes).
+- **Antes de la primera lectura** (diciembre 2026, caso Mérida Caucel): los
+  días anteriores al primer dato de la cámara no se rellenan con su promedio
+  propio; van al promedio del formato, como un soporte sin cámara, y «Tiendas
+  TOP» los atribuye a esa misma tienda.
+- Con otra franja (Chedraui OUT 06:00–22:00) el divisor son sus horas (÷ 16).
 
 El PDF publica lo estimado igual que lo medido; el Excel lo marca en amarillo
 con nota en «Auditoría de cifras» (sección 11, por tienda · soporte · cámara ·

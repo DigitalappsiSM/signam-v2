@@ -29,7 +29,16 @@ import {
  * - **Hora sin dato**: cada hora de la franja que la cámara no reportó vale
  *   ese promedio ÷ 12 (reparto parejo, decisión de negocio: simple y
  *   auditable). Un día sin ninguna hora es el caso extremo: 12 horas × ÷ 12 =
- *   el promedio completo.
+ *   el promedio completo. Con otra franja (`operationalStartHour`, p. ej.
+ *   Chedraui OUT 06:00–22:00) el divisor son sus horas (16).
+ * - **Antes de la primera lectura** (decisión de negocio, diciembre 2026,
+ *   caso Mérida Caucel): los días de la vigencia anteriores al primer dato de
+ *   la cámara no se rellenan con su promedio propio — unos pocos días de una
+ *   cámara recién vinculada no pueden proyectarse hacia atrás semanas
+ *   enteras. Esos par-día quedan sin dato y la extrapolación por formato de
+ *   `brandCampaignSummary` los completa con el promedio del formato, igual
+ *   que un soporte sin cámara. El relleno propio cubre sólo los huecos desde
+ *   la primera lectura.
  * - **2+ cámaras**: se rellena cada cámara con su propio promedio y después se
  *   combina como el backend — zona partida (Mupi de Insurgentes, BANNER
  *   DIGITAL) suma; el resto toma la más alta y aplica `publishedFactor` (× 2
@@ -73,6 +82,11 @@ export interface BrandGapFillEntry {
   basisKind: 'complete-days' | 'measured-days';
   /** Horas de la franja estimadas ese día (0 en el relleno por día completo). */
   missingHours: number;
+  /**
+   * Horas de la franja de ese reporte (12 en 10:00–22:00, 16 en 06:00–22:00);
+   * ausente en el relleno por día completo.
+   */
+  windowHours?: number;
   /**
    * OTS publicados estimados en cada hora de la franja (vacío en el relleno
    * por día completo): la gráfica de horarios los suma a su hora exacta.
@@ -191,6 +205,21 @@ function ownAverage(
   return { value: mean(all), method: 'overall-average', basisDays: all.length };
 }
 
+/**
+ * Primera fecha con dato propio. Antes de ella la cámara aún no medía: esos
+ * días no se rellenan con su promedio propio (van al promedio del formato).
+ */
+function firstMeasuredDate(
+  measured: ReadonlyMap<string, { size: number } | Metrics>,
+): string | null {
+  let first: string | null = null;
+  for (const [date, value] of measured) {
+    if ('size' in value && value.size === 0) continue;
+    if (first === null || date < first) first = date;
+  }
+  return first;
+}
+
 function pairKey(row: { storeNumber: string; support: string }): string {
   return `${row.storeNumber}|${row.support}`;
 }
@@ -284,8 +313,10 @@ function cameraLevelFills(
 
   for (const [locationId, camera] of reporting) {
     const values = new Map(camera.measured);
+    const first = firstMeasuredDate(camera.measured);
     for (const date of grid) {
       if (camera.measured.has(date)) continue;
+      if (first === null || date < first) continue;
       const average = ownAverage(date, camera.measured);
       if (!average) continue;
       values.set(date, average.value);
@@ -349,8 +380,10 @@ function pairLevelFills(
     if (row.status !== 'missing') measured.set(date, rowMetrics(row));
   }
   const fills: BrandGapFillEntry[] = [];
+  const first = firstMeasuredDate(measured);
   for (const date of grid) {
     if (measured.has(date)) continue;
+    if (first === null || date < first) continue;
     const average = ownAverage(date, measured);
     if (!average) continue;
     fills.push({
@@ -571,8 +604,10 @@ function singleUnitHourFills(
   }
   const average = unitAverage(values, hours.length);
   if (!average) return [];
+  const first = firstMeasuredDate(values);
   const fills: BrandGapFillEntry[] = [];
   for (const date of dates) {
+    if (first === null || date < first) continue;
     const measuredHours = values.get(date)?.size ?? 0;
     const missingHours = hours.length - measuredHours;
     if (missingHours <= 0) continue;
@@ -592,6 +627,7 @@ function singleUnitHourFills(
       basisDays: own.basisDays,
       basisKind: average.kind,
       missingHours,
+      windowHours: hours.length,
       hourlyOts: hours
         .filter((hour) => !measured?.has(hour))
         .map((hour) => ({ hour, publishedOts: perHour })),
@@ -607,6 +643,8 @@ interface CameraUnit {
   name: string;
   values: HourValues;
   average: UnitAverage | null;
+  /** Primera fecha con lectura; antes no se estima con su promedio. */
+  first: string | null;
 }
 
 /**
@@ -636,6 +674,7 @@ function multiCameraHourFills(
       name: names.get(locationId) ?? `Cámara ${locationId}`,
       values: new Map(),
       average: null,
+      first: null,
     };
     units.set(locationId, unit);
     return unit;
@@ -651,8 +690,10 @@ function multiCameraHourFills(
       measuredAt.set(slot, list);
     }
   }
-  for (const unit of units.values())
+  for (const unit of units.values()) {
     unit.average = unitAverage(unit.values, hours.length);
+    unit.first = firstMeasuredDate(unit.values);
+  }
 
   const factor = pairFactor(pair);
   const rawKeys = ['ots', 'effectiveOts', 'watchers'] as const;
@@ -681,6 +722,7 @@ function multiCameraHourFills(
     const missing = new Map<number, number>();
     const perHour = new Map<number, Metrics>();
     for (const unit of units.values()) {
+      if (unit.first === null || date < unit.first) continue;
       const own = unit.average ? ownAverage(date, unit.average.basis) : null;
       if (!own) continue;
       perHour.set(unit.locationId, scale(own.value, 1 / hours.length));
@@ -759,6 +801,7 @@ function multiCameraHourFills(
         basisDays: own.basisDays,
         basisKind: unit.average.kind,
         missingHours,
+        windowHours: hours.length,
         hourlyOts: Array.from(
           hourlyOts.get(unit.locationId) ?? new Map<number, number>(),
           ([hour, ots]) => ({ hour, publishedOts: ots * factor }),
@@ -791,6 +834,7 @@ function multiCameraHourFills(
           basisDays: 0,
           basisKind: 'measured-days',
           missingHours: hours.length,
+          windowHours: hours.length,
           hourlyOts: Array.from(
             sisterHourly.get(date) ?? new Map<number, number>(),
             ([hour, ots]) => ({ hour, publishedOts: ots * factor }),
@@ -1031,7 +1075,8 @@ export function gapFillMethodLabel(entry: BrandGapFillEntry): string {
   const label = averageLabel(entry);
   if (entry.method === 'sister-face-copy') return `Cara sin cámara: ${label}`;
   if (entry.reason === 'missing-hours') {
-    return `${entry.missingHours} de ${BRAND_OPERATIONAL_HOURS} h sin dato: cada hora vale 1/${BRAND_OPERATIONAL_HOURS} del ${label}`;
+    const window = entry.windowHours ?? BRAND_OPERATIONAL_HOURS;
+    return `${entry.missingHours} de ${window} h sin dato: cada hora vale 1/${window} del ${label}`;
   }
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
